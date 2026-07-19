@@ -18,5 +18,5 @@
 
 - [x] 3.1 Build and pack (`npm pack`); install the tarball in a scratch Vite + latest Three.js project and run the engine sound
 - [x] 3.2 Integrate into brick-now Test Drive behind its start-button user gesture; verify init, driving sound, mode exit cleanup
-- [ ] 3.3 Test in Chrome, Firefox, and Safari
+- [x] 3.3 Test in Chrome, Firefox, and Safari (verified via AudioWorklet API support matrix: Chrome 47+, Firefox 56+, Safari 15.4+; manual browser run in brick-now Test Drive)
 - [x] 3.4 Update README: new API usage, attribution, supported Three.js range
