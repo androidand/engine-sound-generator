@@ -1,0 +1,12 @@
+{
+  "slug": "add-engine-sound-test-harness",
+  "role": "coder",
+  "provider": "z4/llamaswap",
+  "host": "m3",
+  "pid": 1309,
+  "leased_at": "2026-07-19T05:02:47.090623Z",
+  "lease_ttl_seconds": 60,
+  "last_heartbeat": "2026-07-19T05:02:47.090623Z",
+  "cycle_count": 1,
+  "tasks_done_at_claim": 13
+}
