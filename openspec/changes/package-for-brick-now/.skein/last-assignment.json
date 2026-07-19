@@ -1,0 +1,10 @@
+{
+  "task": "3.1 Build and pack (`npm pack`); install the tarball in a scratch Vite + latest Three.js project and run the engine sound",
+  "provider": "m3/llamaswap",
+  "role": "coder",
+  "reason": "score=170.0 quality=1.00 reliability=1.00 age=0.00 load=-0.0 attempts=-0.0 eligible=1 considered=1 selected=package-for-brick-now#8",
+  "skipped_reasons": {
+    "excluded_slug": 2
+  },
+  "at": "2026-07-19T05:02:47.130011Z"
+}
