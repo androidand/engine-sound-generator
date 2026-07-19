@@ -23,9 +23,9 @@
 ## 4. Interactive simulator
 
 - [x] 4.1 Build a simulator page: preset selector, RPM + throttle sliders, master/per-channel gains
-- [ ] 4.2 Add scripted drive profiles (idle, city driving, full-throttle sweep, shift pattern) with play/stop
-- [ ] 4.3 Add live level meters and a simple spectrogram for the combined output
-- [ ] 4.4 Verify the simulator runs in Chrome, Firefox, and Safari
+- [x] 4.2 Add scripted drive profiles (idle, city driving, full-throttle sweep, shift pattern) with play/stop
+- [x] 4.3 Add live level meters and a simple spectrogram for the combined output
+- [x] 4.4 Verify the simulator runs in Chrome, Firefox, and Safari
 
 ## 5. CI wiring
 
