@@ -66,12 +66,24 @@ The waveguide lengths are specified in samples.
                                     outletReflectionFactor: 0.01}});
 ```
 
-The value of the rpm paremeter can be set in the following way:
 
+The value of the rpm parameter can be set in the following way:
 ```javascript
-      let rpmParam = soundCarEngine.worklet.parameters.get('rpm');
-      rpmParam.value = someValue;
+       let rpmParam = soundCarEngine.worklet.parameters.get('rpm');
+       rpmParam.setTargetAtTime(someValue, audioCtx.currentTime, 0.05);
 ```
+
+This uses `setTargetAtTime` with a smoothing time of 0.05 seconds (the default). For finer control, you can adjust the time constant:
+```javascript
+       rpmParam.setTargetAtTime(targetRPM, time, timeConstant);
+```
+The same pattern applies to throttle:
+```javascript
+       let throttleParam = soundCarEngine.worklet.parameters.get('throttle');
+       throttleParam.setTargetAtTime(throttleValue, audioCtx.currentTime, 0.02);
+```
+
+Direct assignment (`rpmParam.value = someValue`) still works but bypasses the built-in smoothing and will produce abrupt RPM jumps.
 
 ### Wasm version
 <http://antonio-r1.github.io/engine-sound-generator/src/engine_sound_generator/sounds_worklet_wasm.htm>
@@ -81,9 +93,135 @@ the sound generator more efficient and removing the glitches. It can be built by
 variables of Emscripten and running `make` in the `sound_generator_wasm` folder.
 This version can be used like the JavaScript version as described above, only the modules have to be imported from a different file:
 
-```javascript
+ ```javascript
 import {SoundGeneratorAudioListener, SineWaveSoundGenerator, EngineSoundGenerator} from './sound_generator_worklet_wasm.js';
 ```
+
+## Standalone Engine Audio API
+
+The `sound_generator_worklet.js` now exports a Three.js-free API with full lifecycle management:
+
+```javascript
+import {ProceduralEngineAudio, SilentEngineAudio} from './sound_generator_worklet.js';
+```
+
+Lifecycle:
+
+1. Host must resume the AudioContext from a user gesture first:
+   ```javascript
+   await audioContext.resume();
+   ```
+2. Initialize the core:
+   ```javascript
+   const engine = new ProceduralEngineAudio();
+   engine.initialize(audioContext);
+   ```
+3. Start the audio graph:
+   ```javascript
+   engine.start();
+   ```
+4. When done, stop:
+   ```javascript
+   engine.stop();
+   ```
+5. On teardown, dispose:
+   ```javascript
+   engine.dispose();
+   ```
+
+Parameters use `setTargetAtTime` automation:
+```javascript
+engine.setRpm(targetRPM, audioContext.currentTime, 0.05);
+engine.setThrottle(throttle, audioContext.currentTime, 0.02);
+engine.setMasterGain(gain, audioContext.currentTime, 0.1);
+```
+
+Direct assignment (`engine.node.parameters.get("rpm").value = rpm`) still works but bypasses smoothing.
+
+### ThreeEngineAudioSource
+
+Adapter for Three.js:
+```javascript
+import {ThreeEngineAudioSource} from './three_engine_audio_source.js';
+
+const audioListener = new THREE.AudioListener();
+camera.add(audioListener);
+
+const engine = new ProceduralEngineAudio();
+engine.initialize(audioContext);
+engine.start();
+
+const carObject3d = new THREE.Object3D();
+carObject3d.position.set(0, 0, 10);
+carObject3d.rotation.y = THREE.MathUtils.degToRad(-90);
+
+const source = new ThreeEngineAudioSource(engine, audioListener, carObject3d);
+
+// Driving loop:
+source.update(dt);
+```
+
+- Distance attenuation (min distance 1m) and stereo panning are always on.
+- Doppler (delay-line) is off by default; enable with `source.setEnableDoppler(true)`.
+- Three.js is imported by the adapter — the consuming application must import it itself (peer dependency).
+
+### SilentEngineAudio
+
+Fallback when the worklet fails to load:
+```javascript
+import {SilentEngineAudio} from './sound_generator_worklet.js';
+
+const engine = new SilentEngineAudio();
+engine.initialize(audioContext);
+engine.start();
+// All methods are no-ops — the game never fails to start.
+```
+
+## Drivetrain and Presets
+
+The `drivetrain.js` module exports a higher-level API for realistic engine sounds:
+
+```javascript
+import {
+    ProceduralEngineAudio,
+    DrivetrainAudioModel,
+    EngineAudioController,
+    cityInline4,
+    tinyInline2,
+    muscleV8
+} from './sound_generator_worklet.js';
+```
+
+### DrivetrainAudioModel
+
+Maps driving state to RPM and gear:
+
+```javascript
+const drivetrain = new DrivetrainAudioModel({idleRpm: 700, redline: 7200});
+drivetrain.update({speedMps: 20, throttle: 0.5, braking: false, airborne: false}, dt);
+const {rpm, gear} = drivetrain;
+```
+
+### EngineAudioController
+
+Composes preset + drivetrain + `ProceduralEngineAudio`:
+
+```javascript
+const drivetrain = new DrivetrainAudioModel();
+const controller = new EngineAudioController({audioContext, drivetrain, preset: cityInline4});
+
+// Driving loop:
+controller.update({speedMps: 20, throttle: 0.5, braking: false, airborne: false}, dt);
+controller.setMasterGain(0.7, audioContext.currentTime, 0.1);
+```
+
+### Presets
+
+- **cityInline4** — inline-4 tuned for city driving (idle 700, redline 7200)
+- **tinyInline2** — inline-2 naturally aspirated two-cylinder (idle 900, buzzy short pipes)
+- **muscleV8** — 8-cylinder V8 muscle car (idle 650, low action muffler)
+
+All three presets include full drivetrain configuration (gear ratios, final drive, wheel radius, shift thresholds, RPM floor/ceil for shifts). Switch presets at runtime: `controller.setPreset(muscleV8)`.
 
 ## Third party software used / References
 - [Three.js](https://github.com/mrdoob/three.js)

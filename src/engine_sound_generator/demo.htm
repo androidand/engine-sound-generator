@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Engine Sound Generator Demo</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 2em auto; padding: 0 1em; }
+        .controls { margin: 1em 0; }
+        label { display: inline-block; width: 120px; }
+        button { padding: 0.5em 1em; margin: 0.25em; cursor: pointer; }
+        .status { padding: 0.5em; margin: 0.5em 0; border-radius: 4px; }
+        .status.active { background: #d4edda; }
+        .status.error { background: #f8d7da; }
+    </style>
+</head>
+<body>
+    <h1>Engine Sound Generator</h1>
+    <p>A Web Audio API engine sound synthesizer using waveguide models.</p>
+    
+    <div id="status" class="status">Click "Start Engine" to begin</div>
+    
+    <div class="controls">
+        <button id="startBtn">Start Engine</button>
+        <button id="stopBtn" disabled>Stop Engine</button>
+        
+        <hr>
+        
+        <label>Preset:</label>
+        <select id="presetSelect">
+            <option value="cityInline4">City Inline-4</option>
+            <option value="tinyInline2">Tiny Inline-2</option>
+            <option value="muscleV8">Muscle V8</option>
+        </select>
+        
+        <hr>
+        
+        <label>Throttle:</label>
+        <input type="range" id="throttleSlider" min="0" max="100" value="0" disabled>
+        <span id="throttleValue">0%</span>
+        
+        <label>Speed:</label>
+        <input type="range" id="speedSlider" min="0" max="100" value="0" disabled>
+        <span id="speedValue">0 km/h</span>
+        
+        <hr>
+        
+        <button id="accelBtn" disabled>Hold to Accelerate</button>
+        <button id="brakeBtn" disabled>Hold to Brake</button>
+    </div>
+    
+    <script type="module">
+        import { 
+            ProceduralEngineAudio, 
+            EngineAudioController,
+            cityInline4,
+            tinyInline2,
+            muscleV8
+        } from './procedural.js';
+        
+        const presets = {
+            cityInline4,
+            tinyInline2,
+            muscleV8
+        };
+        
+        let controller = null;
+        let audioContext = null;
+        let isAccelerating = false;
+        let isBraking = false;
+        let speedMps = 0;
+        let throttle = 0;
+        let animationId = null;
+        
+        const statusEl = document.getElementById('status');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const presetSelect = document.getElementById('presetSelect');
+        const throttleSlider = document.getElementById('throttleSlider');
+        const speedSlider = document.getElementById('speedSlider');
+        const throttleValue = document.getElementById('throttleValue');
+        const speedValue = document.getElementById('speedValue');
+        const accelBtn = document.getElementById('accelBtn');
+        const brakeBtn = document.getElementById('brakeBtn');
+        
+        function updateStatus(msg, type = '') {
+            statusEl.textContent = msg;
+            statusEl.className = 'status ' + type;
+        }
+        
+        async function startEngine() {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                await audioContext.resume();
+                
+                const presetName = presetSelect.value;
+                const preset = presets[presetName];
+                
+                controller = new EngineAudioController({
+                    audioContext,
+                    preset
+                });
+                
+                controller.engine.setMasterGain(0.5, audioContext.currentTime, 0.1);
+                
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                throttleSlider.disabled = false;
+                speedSlider.disabled = false;
+                accelBtn.disabled = false;
+                brakeBtn.disabled = false;
+                
+                updateStatus('Engine running - use controls to drive', 'active');
+                
+                startSimulation();
+            } catch (err) {
+                updateStatus('Error: ' + err.message, 'error');
+                console.error(err);
+            }
+        }
+        
+        function stopEngine() {
+            if (controller) {
+                controller.dispose();
+                controller = null;
+            }
+            
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+            
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            throttleSlider.disabled = true;
+            speedSlider.disabled = true;
+            accelBtn.disabled = true;
+            brakeBtn.disabled = true;
+            
+            speedMps = 0;
+            throttle = 0;
+            updateSpeedDisplay();
+            
+            updateStatus('Engine stopped', '');
+        }
+        
+        function switchPreset() {
+            if (!controller) return;
+            
+            const presetName = presetSelect.value;
+            const preset = presets[presetName];
+            
+            controller.setPreset(preset);
+            updateStatus('Switched to ' + presetName, 'active');
+        }
+        
+        function startSimulation() {
+            let lastTime = performance.now();
+            
+            function simulate() {
+                if (!controller) return;
+                
+                const now = performance.now();
+                const delta = (now - lastTime) / 1000;
+                lastTime = now;
+                
+                // Update throttle from slider
+                const targetThrottle = throttleSlider.value / 100;
+                throttle = targetThrottle;
+                
+                // Update speed based on acceleration/braking
+                if (isAccelerating) {
+                    speedMps += delta * 5; // 5 m/s² acceleration
+                } else if (isBraking) {
+                    speedMps -= delta * 10; // 10 m/s² braking
+                } else {
+                    speedMps -= delta * 2; // natural deceleration
+                }
+                
+                speedMps = Math.max(0, Math.min(speedMps, 33.5)); // 0-120 km/h
+                
+                // Update controller
+                controller.update({
+                    speedMps,
+                    throttle,
+                    braking: isBraking,
+                    airborne: false
+                }, delta);
+                
+                updateSpeedDisplay();
+                
+                animationId = requestAnimationFrame(simulate);
+            }
+            
+            simulate();
+        }
+        
+        function updateSpeedDisplay() {
+            const kmh = Math.round(speedMps * 3.6);
+            speedValue.textContent = kmh + ' km/h';
+            throttleValue.textContent = Math.round(throttle * 100) + '%';
+        }
+        
+        // Event listeners
+        startBtn.addEventListener('click', startEngine);
+        stopBtn.addEventListener('click', stopEngine);
+        presetSelect.addEventListener('change', switchPreset);
+        
+        throttleSlider.addEventListener('input', () => {
+            throttleValue.textContent = throttleSlider.value + '%';
+        });
+        
+        speedSlider.addEventListener('input', () => {
+            speedMps = (speedSlider.value / 100) * 33.5;
+            updateSpeedDisplay();
+        });
+        
+        accelBtn.addEventListener('mousedown', () => { isAccelerating = true; });
+        accelBtn.addEventListener('mouseup', () => { isAccelerating = false; });
+        accelBtn.addEventListener('mouseleave', () => { isAccelerating = false; });
+        
+        brakeBtn.addEventListener('mousedown', () => { isBraking = true; });
+        brakeBtn.addEventListener('mouseup', () => { isBraking = false; });
+        brakeBtn.addEventListener('mouseleave', () => { isBraking = false; });
+        
+        // Touch support
+        accelBtn.addEventListener('touchstart', (e) => { e.preventDefault(); isAccelerating = true; });
+        accelBtn.addEventListener('touchend', (e) => { e.preventDefault(); isAccelerating = false; });
+        
+        brakeBtn.addEventListener('touchstart', (e) => { e.preventDefault(); isBraking = true; });
+        brakeBtn.addEventListener('touchend', (e) => { e.preventDefault(); isBraking = false; });
+    </script>
+</body>
+</html>
