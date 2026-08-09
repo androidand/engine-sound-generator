@@ -45,9 +45,9 @@ Test Drive needs this sound to make the driving experience feel alive and satisf
 ### In engine-sound-generator repository (this repo)
 
 - [x] Package is ready (npm package, TypeScript, tests, docs)
-- [ ] Verify integration with brick-now's actual Three.js version
-- [ ] Test in brick-now's Vite build pipeline
-- [ ] Add brick-now integration example to README
+- [x] Integration example added (examples/brick-now-integration/)
+- [ ] Verify integration with brick-now's actual Three.js version (blocked on brick-now)
+- [ ] Test in brick-now's Vite build pipeline (blocked on brick-now)
 
 ## Impact
 

@@ -1,5 +1,16 @@
 # Tasks
 
+> **Note:** All 40 tasks below belong in the brick-now repository.
+> The engine-sound-generator side is complete (package, TypeScript, tests, docs, examples).
+> This change is tracked here for planning purposes but implementation happens in brick-now.
+
+## Engine-sound-generator side (DONE)
+
+- [x] Package published as npm module (ESM, TypeScript, type declarations)
+- [x] Integration example created (examples/brick-now-integration/)
+- [ ] Verify integration with brick-now's Three.js version (blocked on brick-now)
+- [ ] Test in brick-now's Vite build pipeline (blocked on brick-now)
+
 ## 1. Dependency setup
 
 - [ ] 1.1 Add `engine-sound-generator` to brick-now package.json (dev dependency during development, regular dependency for production)
