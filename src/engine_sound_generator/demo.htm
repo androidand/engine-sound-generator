@@ -121,7 +121,7 @@
       <button class="profile-btn" data-profile="city">City Driving</button>
       <button class="profile-btn" data-profile="sweep">Full-Throttle Sweep</button>
       <button class="profile-btn" data-profile="shift">Gear Shifts</button>
-      <button id="btnStopProfile" disabled>Stop</button>
+      <button id="btnStopProfile" disabled>Stop Profile</button>
    </div>
    <div class="row" style="margin-top:8px;">
       <label>Progress: <span id="lblProgress" style="color:#00d4ff;">0%</span></label>
@@ -324,16 +324,22 @@ document.querySelectorAll('.profile-btn').forEach(btn => {
    });
 });
 
-document.getElementById('btnStopProfile').addEventListener('click', () => {
-   profilePlaying = false; currentProfile = null;
-   document.querySelectorAll('.profile-btn').forEach(b => b.classList.remove('active'));
-   document.getElementById('btnStopProfile').disabled = true;
-   document.getElementById('sliderProgress').disabled = true;
-   document.getElementById('sliderProgress').value = 0;
-   document.getElementById('lblProgress').textContent = '0%';
-   document.getElementById('sliderRpm').disabled = false;
-   document.getElementById('sliderThrottle').disabled = false;
-});
+   document.getElementById('btnStopProfile').addEventListener('click', () => {
+      profilePlaying = false; currentProfile = null;
+      document.querySelectorAll('.profile-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('btnStopProfile').disabled = true;
+      document.getElementById('sliderProgress').disabled = true;
+      document.getElementById('sliderProgress').value = 0;
+      document.getElementById('lblProgress').textContent = '0%';
+      document.getElementById('sliderRpm').disabled = false;
+      document.getElementById('sliderThrottle').disabled = false;
+      engineRpm = 0; engineThrottle = 0;
+      updateEngineParams();
+      document.getElementById('sliderRpm').value = 0;
+      document.getElementById('lblRpm').textContent = '0';
+      document.getElementById('sliderThrottle').value = 0;
+      document.getElementById('lblThrottle').textContent = '0 %';
+   });
 
 function updateProfile() {
    if (!currentProfile || !audioCtx) return;
