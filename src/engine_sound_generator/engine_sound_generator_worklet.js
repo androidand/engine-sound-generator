@@ -7,66 +7,20 @@
  * support ES-module imports.
  */
 
-// ── DSP Primitives (inline — no imports) ──────────────────────────
+// ── DSP Primitives ────────────────────────────────────────────────
 
 class LowpassFilter {
-   constructor(frequency, sampleRate, lastValue = 0.0) {
+   constructor(frequency, lastValue) {
       this.frequency = frequency;
-      this.sampleRate = sampleRate;
-      this.lastValue = lastValue;
-      this.alpha = 2.0 * Math.PI / (2.0 * Math.PI * frequency + 1.0 / sampleRate);
+      this.lastValue = lastValue || 0.0;
+      this.alpha = 2.0 * Math.PI * (1.0 / sampleRate) * frequency /
+                   (2.0 * Math.PI * (1.0 / sampleRate) * frequency + 1.0);
    }
    getFilteredValue(value) {
       const filteredValue = this.lastValue + this.alpha * (value - this.lastValue);
       this.lastValue = filteredValue;
       return filteredValue;
    }
-}
-
-class DelayLine {
-   constructor(length) {
-      if (length < 1) throw new Error("Delay line length must be >= 1");
-      this._data = new Float32Array(length);
-      this._index = 0;
-   }
-   updateLeft(value) {
-      this._data[this._index] = value;
-      this._index = (this._index + 1) >= this._data.length ? 0 : this._index + 1;
-   }
-   updateRight(value) {
-      this._data[this._index] = value;
-      this._index = this._index - 1 < 0 ? this._data.length - 1 : this._index - 1;
-   }
-   getAtPosition(offset) {
-      let i = this._index + offset;
-      while (i < 0) i += this._data.length;
-      while (i >= this._data.length) i -= this._data.length;
-      return this._data[i];
-   }
-}
-
-class Waveguide {
-   constructor(length, reflectionFactorLeft, reflectionFactorRight) {
-      this._upper = new DelayLine(length);
-      this._lower = new DelayLine(length);
-      this.reflectionFactorLeft = reflectionFactorLeft;
-      this.reflectionFactorRight = reflectionFactorRight;
-      this._maxIndex = length - 1;
-      this._outputLeft = 0;
-      this._outputRight = 0;
-   }
-   add(valueLeft, valueRight) {
-      const reflL = this._lower.getAtPosition(0) * this.reflectionFactorLeft;
-      this._outputLeft = this._lower.getAtPosition(0) * (1.0 - this.reflectionFactorLeft);
-      const reflR = this._upper.getAtPosition(0) * this.reflectionFactorRight;
-      this._outputRight = this._upper.getAtPosition(0) * (1.0 - this.reflectionFactorRight);
-      this._upper.updateRight(valueLeft + reflL);
-      this._lower.updateLeft(valueRight + reflR);
-   }
-   get outputLeft() { return this._outputLeft; }
-   set outputLeft(v) { this._outputLeft = v; }
-   get outputRight() { return this._outputRight; }
-   set outputRight(v) { this._outputRight = v; }
 }
 
 class Cylinder {
@@ -85,22 +39,10 @@ class Cylinder {
       this.exhaustValve = 0;
       this.pistonMotion = 0;
       this.fuelIgnition = 0;
-      this._load = 0;
-      this._intakeNoiseLevel = 0;
-      this._exhaustOutputLeft = 0;
-      this._exhaustOutputRight = 0;
-      this._currentCylinderAmplitude = 0;
+      this.currentCylinderAmplitude = 0;
+      this.exhaustOutputLeft = 0;
+      this.exhaustOutputRight = 0;
    }
-   get load() { return this._load; }
-   set load(v) { this._load = v; }
-   get intakeNoiseLevel() { return this._intakeNoiseLevel; }
-   set intakeNoiseLevel(v) { this._intakeNoiseLevel = v; }
-   get exhaustOutputLeft() { return this._exhaustOutputLeft; }
-   set exhaustOutputLeft(v) { this._exhaustOutputLeft = v; }
-   get exhaustOutputRight() { return this._exhaustOutputRight; }
-   set exhaustOutputRight(v) { this._exhaustOutputRight = v; }
-   get currentCylinderAmplitude() { return this._currentCylinderAmplitude; }
-   set currentCylinderAmplitude(v) { this._currentCylinderAmplitude = v; }
 
    updateWaveguidesReflectionValues() {
       const iv = this.intakeValve;
@@ -111,29 +53,30 @@ class Cylinder {
       this.cylinderWaveguide.reflectionFactorRight = this.exhaustOpenReflectionFactor * ev + this.exhaustClosedReflectionFactor * (1.0 - ev);
    }
 
-   update(intakeNoise, straightPipeOutputLeft, x, throttle) {
+   update(intakeNoise, straightPipeOutputLeft, x) {
       this.exhaustValve = this._exhaustValve(x);
       this.intakeValve = this._intakeValve(x);
       this.pistonMotion = this._pistonMotion(x);
       this.fuelIgnition = this._fuelIgnition(x, this.ignitionTime);
       this.updateWaveguidesReflectionValues();
 
-      this.intakeNoiseLevel = (0.2 + throttle * 0.8) * this.intakeWaveguide.outputLeft;
-      const exhaustScale = 0.35 + throttle * 0.65;
-      this.exhaustOutputLeft = this.exhaustWaveguide.outputLeft * exhaustScale;
-      this.exhaustOutputRight = this.exhaustWaveguide.outputRight * exhaustScale;
+      intakeNoise = intakeNoise * this.intakeValve;
+      const currentCylinderAmplitude = this.pistonMotion * 1.5 + this.fuelIgnition * 5.0;
 
-      const eoL = this.extractorWaveguide.outputLeft;
-      const eoR = this.extractorWaveguide.outputRight;
-      const coL = this.cylinderWaveguide.outputLeft;
-      const coR = this.cylinderWaveguide.outputRight;
-      const ioL = this.intakeWaveguide.outputLeft;
-      const ioR = this.intakeWaveguide.outputRight;
+      this.currentCylinderAmplitude = currentCylinderAmplitude;
+      this.exhaustOutputLeft = this.exhaustWaveguide.outputLeft;
+      this.exhaustOutputRight = this.exhaustWaveguide.outputRight;
+      const extractorOutputLeft = this.extractorWaveguide.outputLeft;
+      const extractorOutputRight = this.extractorWaveguide.outputRight;
+      const cylinderOutputLeft = this.cylinderWaveguide.outputLeft;
+      const cylinderOutputRight = this.cylinderWaveguide.outputRight;
+      const intakeOutputLeft = this.intakeWaveguide.outputLeft;
+      const intakeOutputRight = this.intakeWaveguide.outputRight;
 
       this.extractorWaveguide.add(this.exhaustWaveguide.outputRight, straightPipeOutputLeft);
-      this.exhaustWaveguide.add(coR * (1.0 - 0 * this.exhaustWaveguide.reflectionFactorLeft), eoL);
-      this.cylinderWaveguide.add(this.pistonMotion * 1.5 + this.fuelIgnition * 5.0 * this.load, eoL * (1.0 - this.exhaustWaveguide.reflectionFactorLeft));
-      this.intakeWaveguide.add(intakeNoise, coL * (1.0 - this.intakeWaveguide.reflectionFactorRight));
+      this.exhaustWaveguide.add(cylinderOutputRight * (1.0 - 0 * this.exhaustWaveguide.reflectionFactorLeft), extractorOutputLeft);
+      this.cylinderWaveguide.add(currentCylinderAmplitude + intakeOutputRight * (1.0 - this.intakeWaveguide.reflectionFactorRight), extractorOutputLeft * (1.0 - this.exhaustWaveguide.reflectionFactorLeft));
+      this.intakeWaveguide.add(intakeNoise, cylinderOutputLeft * (1.0 - this.intakeWaveguide.reflectionFactorRight));
    }
 
    _exhaustValve(x) { return (x > 0.75 && x < 1.0) ? -Math.sin(4.0 * Math.PI * x) : 0; }
@@ -144,27 +87,71 @@ class Cylinder {
 
 class Muffler {
    constructor(opts) {
-      this._elements = opts.elementLengths.map(len => new Waveguide(len, 0.0, opts.action));
-      this._count = opts.elementLengths.length;
-      this._countInv = 1.0 / this._count;
-      this._outputLeft = 0;
-      this._outputRight = 0;
+      this.elements = [];
+      this.elementsCount = opts.elementLengths.length;
+      this.elementsCountInverse = 1.0 / this.elementsCount;
+      for (let i = 0; i < opts.elementLengths.length; i++) {
+         this.elements[i] = new Waveguide(opts.elementLengths[i], 0.0, opts.action);
+      }
+      this.outputLeft = 0.0;
+      this.outputRight = 0.0;
    }
+
    update(mufflerInput, outletValue) {
-      mufflerInput = this._countInv * mufflerInput;
-      outletValue = this._countInv * outletValue;
-      this._outputLeft = 0;
-      this._outputRight = 0;
-      for (let i = 0; i < this._count; i++) {
-         this._outputLeft += this._elements[i].outputLeft;
-         this._outputRight += this._elements[i].outputRight;
-         this._elements[i].add(mufflerInput, outletValue);
+      mufflerInput = this.elementsCountInverse * mufflerInput;
+      outletValue = this.elementsCountInverse * outletValue;
+      this.outputLeft = 0.0;
+      this.outputRight = 0.0;
+      for (let i = 0; i < this.elementsCount; i++) {
+         this.outputLeft += this.elements[i].outputLeft;
+         this.outputRight += this.elements[i].outputRight;
+         this.elements[i].add(mufflerInput, outletValue);
       }
    }
-   get outputLeft() { return this._outputLeft; }
-   set outputLeft(v) { this._outputLeft = v; }
-   get outputRight() { return this._outputRight; }
-   set outputRight(v) { this._outputRight = v; }
+}
+
+class DelayLine {
+   constructor(length) {
+      if (length < 1) throw new Error("Delay line length must be >= 1");
+      this.data = new Float32Array(length);
+      this.index = 0;
+   }
+   updateLeft(value) {
+      this.data[this.index] = value;
+      this.index++;
+      if (this.index >= this.data.length) this.index = 0;
+   }
+   updateRight(value) {
+      this.data[this.index] = value;
+      this.index--;
+      if (this.index < 0) this.index = this.data.length - 1;
+   }
+   getAtPosition(offset) {
+      let i = this.index + offset;
+      while (i < 0) i += this.data.length;
+      while (i >= this.data.length) i -= this.data.length;
+      return this.data[i];
+   }
+}
+
+class Waveguide {
+   constructor(length, reflectionFactorLeft, reflectionFactorRight) {
+      this.upper = new DelayLine(length);
+      this.lower = new DelayLine(length);
+      this.reflectionFactorLeft = reflectionFactorLeft;
+      this.reflectionFactorRight = reflectionFactorRight;
+      this.maxIndex = length - 1;
+      this.outputLeft = 0.0;
+      this.outputRight = 0.0;
+   }
+   add(valueLeft, valueRight) {
+      const reflectedValueLeft = this.lower.getAtPosition(0 * this.maxIndex) * this.reflectionFactorLeft;
+      this.outputLeft = this.lower.getAtPosition(0 * this.maxIndex) * (1.0 - this.reflectionFactorLeft);
+      const reflectedValueRight = this.upper.getAtPosition(0 * this.maxIndex) * this.reflectionFactorRight;
+      this.outputRight = this.upper.getAtPosition(0 * this.maxIndex) * (1.0 - this.reflectionFactorRight);
+      this.upper.updateRight(valueLeft + reflectedValueLeft);
+      this.lower.updateLeft(valueRight + reflectedValueRight);
+   }
 }
 
 // ── AudioWorklet Processor ────────────────────────────────────────
@@ -173,44 +160,41 @@ class EngineSoundGenerator extends AudioWorkletProcessor {
    constructor(options) {
       super();
       const opts = options.processorOptions || {};
-
-      this._sampleRate = sampleRate;
-      this._secondsPerSample = 1.0 / sampleRate;
-      this._rpm = 0;
-      this._currentRevolution = 0;
-      this._throttle = 0;
-
-      this._intakeNoiseFilter = new LowpassFilter(11000, sampleRate);
-      this._crankshaftFilter = new LowpassFilter(75, sampleRate);
-      this._engineFilter = new LowpassFilter(125, sampleRate);
-
-      this._sound = null;
-      this._intakeSound = null;
-      this._outletSound = null;
-
-      this._cylinders = [];
-      this._cylindersCount = 0;
-      this._cylindersCountInv = 0;
-      this._straightPipe = null;
-      this._muffler = null;
-
-      this._updateParameters(opts);
-
-      this.port.onmessage = (e) => {
-         if (e.data.cylinders !== undefined) {
-            this._updateParameters(e.data);
-         }
-      };
+      this.secondsPerSample = 1.0 / sampleRate;
+      this.rpm = 0.0;
+      this.currentRevolution = 0.0;
+      this.intakeNoiseLowPassFilter = new LowpassFilter(11000.0);
+      this.crankshaftLowPassFilter = new LowpassFilter(75.0);
+      this.engineLowPassFilter = new LowpassFilter(125.0);
+      this.sound = null;
+      this.intakeSound = null;
+      this.outletSound = null;
+      this.updateParameters({
+         cylinderCount: opts.cylinders,
+         intakeWaveguideLength: opts.intakeWaveguideLength,
+         exhaustWaveguideLength: opts.exhaustWaveguideLength,
+         extractorWaveguideLength: opts.extractorWaveguideLength,
+         intakeOpenReflectionFactor: opts.intakeOpenReflectionFactor,
+         intakeClosedReflectionFactor: opts.intakeClosedReflectionFactor,
+         exhaustOpenReflectionFactor: opts.exhaustOpenReflectionFactor,
+         exhaustClosedReflectionFactor: opts.exhaustClosedReflectionFactor,
+         ignitionTime: opts.ignitionTime,
+         straightPipeWaveguideLength: opts.straightPipeWaveguideLength,
+         straightPipeReflectionFactor: opts.straightPipeReflectionFactor,
+         mufflerElementsLength: opts.mufflerElementsLength,
+         action: opts.action,
+         outletWaveguideLength: opts.outletWaveguideLength,
+         outletReflectionFactor: opts.outletReflectionFactor,
+      });
+      this.port.onmessage = (e) => { this.updateParameters(e.data); };
    }
 
-   _updateParameters(opts) {
-      const cylinderCount = opts.cylinders || 4;
-      this._cylinders = [];
-      this._cylindersCount = cylinderCount;
-      this._cylindersCountInv = 1.0 / cylinderCount;
-
+   updateParameters(opts) {
+      const cylinderCount = opts.cylinderCount || 4;
+      this.cylinders = [];
+      this.cylindersCountInverse = 1.0 / cylinderCount;
       for (let i = 0; i < cylinderCount; i++) {
-         this._cylinders.push(new Cylinder({
+         this.cylinders.push(new Cylinder({
             index: i,
             intakeWaveguideLength: opts.intakeWaveguideLength || 120,
             exhaustWaveguideLength: opts.exhaustWaveguideLength || 130,
@@ -222,17 +206,20 @@ class EngineSoundGenerator extends AudioWorkletProcessor {
             ignitionTime: opts.ignitionTime || 0.016,
          }));
       }
-
-      this._straightPipe = new Waveguide(
+      this.straightPipe = new Waveguide(
          opts.straightPipeWaveguideLength || 128,
          opts.straightPipeReflectionFactor || 0.01,
          opts.straightPipeReflectionFactor || 0.01
       );
-
-      this._muffler = new Muffler({
+      this.muffler = new Muffler({
          elementLengths: opts.mufflerElementsLength || [10, 15, 20, 25],
          action: opts.action || 0.12,
       });
+      this.outlet = new Waveguide(
+         opts.outletWaveguideLength || 5,
+         opts.outletReflectionFactor || 0.01,
+         opts.outletReflectionFactor || 0.01
+      );
    }
 
    static get parameterDescriptors() {
@@ -242,60 +229,50 @@ class EngineSoundGenerator extends AudioWorkletProcessor {
       ];
    }
 
-   _updateSample(i) {
-      this._sound[i] = 0.0;
-
-      let intakeNoise = this._intakeNoiseFilter.getFilteredValue(2.0 * Math.random() - 1.0);
-      if (this._rpm < 25) intakeNoise = 0;
-
-      const crankshaftValue = this._crankshaftFilter.getFilteredValue(0.25 * Math.random());
-      for (let c = 0; c < this._cylinders.length; c++) {
-         const x = this._currentRevolution + c * (this._cylindersCountInv + crankshaftValue);
-         this._cylinders[c].load = 0.1 + this._throttle * 0.9;
-         this._cylinders[c].update(intakeNoise, this._straightPipe.outputLeft, x % 1, this._throttle);
-         this._sound[i] += this._cylinders[c].cylinderWaveguide.outputLeft;
+   _updateSample(index) {
+      this.sound[index] = 0.0;
+      let intakeNoise = this.intakeNoiseLowPassFilter.getFilteredValue(2.0 * Math.random() - 1.0);
+      if (this.rpm < 25.0) intakeNoise = 0;
+      const crankshaftValue = this.crankshaftLowPassFilter.getFilteredValue(0.25 * Math.random());
+      for (let i = 0; i < this.cylinders.length; i++) {
+         const x = this.currentRevolution + i * (this.cylindersCountInverse + crankshaftValue);
+         this.cylinders[i].update(intakeNoise, this.straightPipe.outputLeft, x % 1);
+         this.sound[index] += this.cylinders[i].cylinderWaveguide.outputLeft;
       }
-      this._currentRevolution += this._secondsPerSample * this._rpm / 120.0;
-      if (this._currentRevolution > 1.0) this._currentRevolution -= 1.0;
+      this.currentRevolution += this.secondsPerSample * this.rpm / 120.0;
+      if (this.currentRevolution > 1.0) this.currentRevolution -= 1.0;
 
-      this._intakeSound[i] = 0;
-      for (let c = 0; c < this._cylinders.length; c++) {
-         this._intakeSound[i] += this._cylinders[c].intakeWaveguide.outputLeft;
+      this.intakeSound[index] = 0;
+      for (let i = 0; i < this.cylinders.length; i++) {
+         this.intakeSound[index] += this.cylinders[i].intakeWaveguide.outputLeft;
       }
 
-      let straightPipeInput = 0;
-      for (let c = 0; c < this._cylinders.length; c++) {
-         straightPipeInput += this._cylinders[c].extractorWaveguide.outputRight;
+      let straightPipeInput = 0.0;
+      for (let i = 0; i < this.cylinders.length; i++) {
+         straightPipeInput += this.cylinders[i].extractorWaveguide.outputRight;
       }
-      this._straightPipe.add(straightPipeInput, this._muffler.outputLeft);
-
-      const outlet = new Waveguide(5, 0.01, 0.01);
-      outlet.add(this._muffler.outputRight, 0.0);
-      this._outletSound[i] = outlet.outputRight;
-
-      this._muffler.update(this._straightPipe.outputRight, outlet.outputLeft);
+      this.straightPipe.add(straightPipeInput, this.muffler.outputLeft);
+      this.outlet.add(this.muffler.outputRight, 0.0);
+      this.outletSound[index] = this.outlet.outputRight;
+      this.muffler.update(this.straightPipe.outputRight, this.outlet.outputLeft);
    }
 
    process(inputList, outputList, parameters) {
       const chunkSize = outputList[0][0].length;
       const channelIntake = outputList[0][0];
-      const channelEngineBlock = outputList[1][0];
+      const channelEngineBlockVibrations = outputList[1][0];
       const channelOutlet = outputList[2][0];
-
-      this._sound = channelEngineBlock;
-      this._intakeSound = channelIntake;
-      this._outletSound = channelOutlet;
-
+      this.sound = channelEngineBlockVibrations;
+      this.intakeSound = channelIntake;
+      this.outletSound = channelOutlet;
       for (let i = 0; i < chunkSize; i++) {
-         this._throttle = parameters.throttle.length > 1 ? parameters.throttle[i] : parameters.throttle[0];
-         this._rpm = parameters.rpm.length > 1 ? parameters.rpm[i] : parameters.rpm[0];
+         this.throttle = parameters["throttle"].length > 1 ? parameters["throttle"][i] : parameters["throttle"][0];
+         this.rpm = parameters["rpm"].length > 1 ? parameters["rpm"][i] : parameters["rpm"][0];
          this._updateSample(i);
       }
-
       for (let i = 0; i < chunkSize; i++) {
-         channelEngineBlock[i] = this._engineFilter.getFilteredValue(this._sound[i]);
+         channelEngineBlockVibrations[i] = this.engineLowPassFilter.getFilteredValue(this.sound[i]);
       }
-
       return true;
    }
 }
