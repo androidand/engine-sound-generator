@@ -1,0 +1,7 @@
+{
+  "task": "4.2 Add scripted drive profiles (idle, city driving, full-throttle sweep, shift pattern) with play/stop",
+  "provider": "z4/llamaswap",
+  "role": "coder",
+  "reason": "score=170.0 quality=1.00 reliability=1.00 age=0.00 load=-0.0 attempts=-0.0 eligible=3 considered=3 selected=add-engine-sound-test-harness#12",
+  "at": "2026-07-19T05:02:47.090275Z"
+}

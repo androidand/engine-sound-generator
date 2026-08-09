@@ -1,0 +1,7 @@
+{
+  "outcome": "recoverable_failure",
+  "code": "WORKER_ERROR",
+  "action": "release lease and retry on an available provider",
+  "detail": "context canceled",
+  "at": "2026-07-19T08:35:50.24073Z"
+}

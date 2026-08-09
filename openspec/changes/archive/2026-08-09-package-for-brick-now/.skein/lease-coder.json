@@ -1,0 +1,12 @@
+{
+  "slug": "package-for-brick-now",
+  "role": "coder",
+  "provider": "m3/llamaswap",
+  "host": "m3",
+  "pid": 1309,
+  "leased_at": "2026-07-19T05:02:47.130298Z",
+  "lease_ttl_seconds": 60,
+  "last_heartbeat": "2026-07-19T05:02:47.130298Z",
+  "cycle_count": 1,
+  "tasks_done_at_claim": 8
+}

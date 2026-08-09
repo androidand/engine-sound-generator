@@ -1,0 +1,10 @@
+{
+  "task": "4.2 Verify repeated enter/leave cycles (initialize → start → stop → dispose, repeated) leave no extra connected nodes or worklets (context node count stable)",
+  "provider": "proxmox/llamaswap",
+  "role": "coder",
+  "reason": "score=170.0 quality=1.00 reliability=1.00 age=0.00 load=-0.0 attempts=-0.0 eligible=2 considered=2 selected=standalone-engine-audio-api#11",
+  "skipped_reasons": {
+    "excluded_slug": 1
+  },
+  "at": "2026-07-19T05:02:47.112051Z"
+}
