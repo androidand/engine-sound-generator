@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta charset=utf-8>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Engine Sound Simulator</title>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #1a1a2e; color: #e0e0e0; padding: 20px; }
+  h1 { text-align: center; margin-bottom: 20px; color: #00d4ff; }
+  h2 { color: #7ec8e3; margin: 15px 0 8px 0; font-size: 1.1em; }
+  .panel { background: #16213e; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 8px; }
+  .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px; }
+  label { font-size: 0.85em; color: #aaa; }
+  input[type=range] { width: 100%; accent-color: #00d4ff; }
+  .value { font-size: 0.8em; color: #00d4ff; text-align: right; }
+  button { background: #0f3460; color: #e0e0e0; border: 1px solid #00d4ff; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 0.9em; }
+  button:hover { background: #00d4ff; color: #1a1a2e; }
+  button.active { background: #e94560; border-color: #e94560; }
+  .profile-btn { min-width: 120px; }
+  canvas { width: 100%; border-radius: 4px; background: #0a0a1a; display: block; margin-top: 8px; }
+  .meter-container { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 100px; }
+  .meter-bar { width: 100%; height: 16px; background: #0a0a1a; border-radius: 3px; overflow: hidden; border: 1px solid #333; }
+  .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #00ff00, #ffff00, #ff0000); border-radius: 3px; transition: width 0.05s; }
+  .meter-label { font-size: 0.75em; color: #888; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .two-col { grid-template-columns: 1fr; } }
+</style>
+
+</head>
+<body>
+
+<h1>Engine Sound Simulator</h1>
+
+<!-- Start Button -->
+<div class="panel" style="text-align:center;">
+  <button id="btnStart" style="font-size:1.2em; padding:12px 32px;">Start Engine</button>
+  <span id="status" style="margin-left:16px; color:#aaa;">Stopped</span>
+</div>
+
+<!-- Engine Controls -->
+<div class="two-col">
+  <div class="panel">
+    <h2>Engine Controls</h2>
+    <div class="field">
+      <label>Cylinder Count</label>
+      <select id="selCylinders">
+        <option value="2">2 cylinders</option>
+        <option value="4" selected>4 cylinders</option>
+        <option value="6">6 cylinders</option>
+        <option value="8">8 cylinders</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>RPM: <span id="lblRpm" class="value">0</span></label>
+      <input type="range" id="sliderRpm" min="0" max="8000" step="10" value="0">
+    </div>
+    <div class="field">
+      <label>Throttle: <span id="lblThrottle" class="value">0 %</span></label>
+      <input type="range" id="sliderThrottle" min="0" max="100" step="1" value="0">
+    </div>
+    <div class="field">
+      <label>Master Volume: <span id="lblVolume" class="value">50 %</span></label>
+      <input type="range" id="sliderVolume" min="0" max="100" step="1" value="50">
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Channel Gains</h2>
+    <div class="row">
+      <div class="meter-container">
+        <label>Intake: <span id="lblGainIntake">100%</span></label>
+        <input type="range" id="sliderGainIntake" min="0" max="200" step="1" value="100">
+      </div>
+      <div class="meter-container">
+        <label>Engine: <span id="lblGainEngine">100%</span></label>
+        <input type="range" id="sliderGainEngine" min="0" max="200" step="1" value="100">
+      </div>
+      <div class="meter-container">
+        <label>Outlet: <span id="lblGainOutlet">100%</span></label>
+        <input type="range" id="sliderGainOutlet" min="0" max="200" step="1" value="100">
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Drive Profiles -->
+<div class="panel">
+  <h2>Scripted Drive Profiles</h2>
+  <div class="row">
+    <button class="profile-btn" data-profile="idle">Idle</button>
+    <button class="profile-btn" data-profile="city">City Driving</button>
+    <button class="profile-btn" data-profile="sweep">Full-Throttle Sweep</button>
+    <button class="profile-btn" data-profile="shift">Gear Shift Pattern</button>
+    <button id="btnStopProfile" disabled>Stop Profile</button>
+  </div>
+  <div class="row" style="margin-top:8px;">
+    <label>Profile Progress: <span id="lblProgress" style="color:#00d4ff;">0%</span></label>
+    <input type="range" id="sliderProgress" min="0" max="100" step="1" value="0" style="flex:1;" disabled>
+  </div>
+</div>
+
+<!-- Level Meters -->
+<div class="panel">
+  <h2>Live Level Meters (Combined Output)</h2>
+  <div class="row">
+    <div class="meter-container" style="flex:3;">
+      <div class="meter-bar"><div id="meterPeak" class="meter-fill" style="width:0%;"></div></div>
+      <span class="meter-label">Peak Level</span>
+    </div>
+  </div>
+  <div class="row" style="margin-top:8px;">
+    <div class="meter-container" style="flex:3;">
+      <div class="meter-bar"><div id="meterRms" class="meter-fill" style="width:0%;"></div></div>
+      <span class="meter-label">RMS Level</span>
+    </div>
+  </div>
+</div>
+
+<!-- Spectrogram -->
+<div class="two-col">
+  <div class="panel">
+    <h2>Spectrogram</h2>
+    <canvas id="canvasSpectrogram" width="800" height="200"></canvas>
+  </div>
+  <div class="panel">
+    <h2>Waveform</h2>
+    <canvas id="canvasWaveform" width="800" height="200"></canvas>
+  </div>
+</div>
+
+<script type="module">
+
+// ─── Drive Profiles ───────────────────────────────────────────────
+
+/**
+ * A drive profile is a series of keyframes: { time, rpm, throttle }.
+ * Each keyframe specifies the target RPM and throttle at a given time.
+ * Linear interpolation is used between keyframes.
+ */
+const DriveProfiles = {
+  idle: [
+    { time: 0,   rpm: 750, throttle: 0.02 },
+    { time: 5,   rpm: 750, throttle: 0.02 },
+    { time: 15,  rpm: 750, throttle: 0.02 },
+  ],
+  city: [
+    { time: 0,   rpm: 0,   throttle: 0 },
+    { time: 1,   rpm: 750, throttle: 0.05 },
+    { time: 3,   rpm: 750, throttle: 0.05 },
+    { time: 5,   rpm: 1500, throttle: 0.3 },
+    { time: 7,   rpm: 1200, throttle: 0.15 },
+    { time: 9,   rpm: 1800, throttle: 0.35 },
+    { time: 11,  rpm: 1000, throttle: 0.1 },
+    { time: 13,  rpm: 2000, throttle: 0.4 },
+    { time: 15,  rpm: 1500, throttle: 0.2 },
+    { time: 17,  rpm: 750, throttle: 0.05 },
+    { time: 20,  rpm: 750, throttle: 0.05 },
+  ],
+  sweep: [
+    { time: 0,   rpm: 800,   throttle: 0.02 },
+    { time: 1,   rpm: 1000,  throttle: 0.8 },
+    { time: 5,   rpm: 6000,  throttle: 1.0 },
+    { time: 6,   rpm: 6000,  throttle: 0.0 },
+    { time: 7,   rpm: 800,   throttle: 0.02 },
+    { time: 8,   rpm: 1000,  throttle: 0.8 },
+    { time: 12,  rpm: 7000,  throttle: 1.0 },
+    { time: 13,  rpm: 7000,  throttle: 0.0 },
+    { time: 14,  rpm: 800,   throttle: 0.02 },
+  ],
+  shift: [
+    { time: 0,   rpm: 800,  throttle: 0.02 },
+    { time: 0.5, rpm: 2500, throttle: 0.7 },
+    { time: 1.5, rpm: 2500, throttle: 0.0 },
+    { time: 2,   rpm: 1200, throttle: 0.02 },
+    { time: 2.5, rpm: 3500, throttle: 0.7 },
+    { time: 3.5, rpm: 3500, throttle: 0.0 },
+    { time: 4,   rpm: 1800, throttle: 0.02 },
+    { time: 4.5, rpm: 4500, throttle: 0.7 },
+    { time: 5.5, rpm: 4500, throttle: 0.0 },
+    { time: 6,   rpm: 2200, throttle: 0.02 },
+    { time: 6.5, rpm: 5500, throttle: 0.7 },
+    { time: 7.5, rpm: 5500, throttle: 0.0 },
+    { time: 8,   rpm: 2500, throttle: 0.02 },
+    { time: 8.5, rpm: 7000, throttle: 0.8 },
+    { time: 9.5, rpm: 7000, throttle: 0.0 },
+    { time: 10,  rpm: 800,  throttle: 0.02 },
+  ],
+};
+
+function interpolateProfile(profile, t) {
+  if (t <= profile[0].time) return { rpm: profile[0].rpm, throttle: profile[0].throttle };
+  if (t >= profile[profile.length - 1].time) {
+    const last = profile[profile.length - 1];
+    return { rpm: last.rpm, throttle: last.throttle };
+  }
+  for (let i = 0; i < profile.length - 1; i++) {
+    const a = profile[i], b = profile[i + 1];
+    if (t >= a.time && t <= b.time) {
+      const frac = (t - a.time) / (b.time - a.time);
+      return {
+        rpm: a.rpm + (b.rpm - a.rpm) * frac,
+        throttle: a.throttle + (b.throttle - a.throttle) * frac,
+      };
+    }
+  }
+  const last = profile[profile.length - 1];
+  return { rpm: last.rpm, throttle: last.throttle };
+}
+
+function profileDuration(profile) {
+  return profile[profile.length - 1].time;
+}
+
+// ─── Audio Engine ─────────────────────────────────────────────────
+
+let audioCtx = null;
+let workletNode = null;
+let gainNode = null;
+let gainIntake = null, gainEngine = null, gainOutlet = null;
+let analyserNode = null;
+let isRunning = false;
+let currentProfile = null;
+let profileStartTime = 0;
+let profilePlaying = false;
+
+// Level meter state
+let peakLevel = 0, rmsLevel = 0, rmsAccum = 0, rmsCount = 0;
+let meterPeakEl = document.getElementById('meterPeak');
+let meterRmsEl = document.getElementById('meterRms');
+
+// Spectrogram state
+let spectrogramCtx, waveformCtx;
+let spectrogramData, spectrogramWidth = 800, spectrogramHeight = 200;
+let waveformArray = new Uint8Array(2048);
+const SPECTROGRAM_SCROLL_SPEED = 2; // pixels per frame
+
+// Canvas elements
+const canvasSpectrogram = document.getElementById('canvasSpectrogram');
+const canvasWaveform = document.getElementById('canvasWaveform');
+
+function initCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  return ctx;
+}
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+  gainNode = audioCtx.createGain();
+  gainNode.gain.value = 0.5;
+
+  gainIntake = audioCtx.createGain();
+  gainIntake.gain.value = 1.0;
+
+  gainEngine = audioCtx.createGain();
+  gainEngine.gain.value = 1.0;
+
+  gainOutlet = audioCtx.createGain();
+  gainOutlet.gain.value = 1.0;
+
+  analyserNode = audioCtx.createAnalyser();
+  analyserNode.fftSize = 4096;
+  analyserNode.smoothingTimeConstant = 0.85;
+
+  gainNode.connect(analyserNode);
+  analyserNode.connect(audioCtx.destination);
+}
+
+async function startEngine() {
+  initAudio();
+  if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+  await audioCtx.audioWorklet.addModule('./engine_sound_generator_worklet.js');
+
+  workletNode = new AudioWorkletNode(audioCtx, 'engine-sound-processor', {
+    numberOfOutputs: 3,
+    processorOptions: {
+      cylinders: parseInt(document.getElementById('selCylinders').value),
+      intakeWaveguideLength: 100,
+      exhaustWaveguideLength: 100,
+      extractorWaveguideLength: 100,
+      intakeOpenReflectionFactor: 0.01,
+      intakeClosedReflectionFactor: 0.95,
+      exhaustOpenReflectionFactor: 0.01,
+      exhaustClosedReflectionFactor: 0.95,
+      ignitionTime: 0.016,
+      straightPipeWaveguideLength: 128,
+      straightPipeReflectionFactor: 0.01,
+      mufflerElementsLength: [10, 15, 20, 25],
+      action: 0.1,
+      outletWaveguideLength: 5,
+      outletReflectionFactor: 0.01,
+    },
+  });
+
+  workletNode.connect(gainIntake, 0);
+  workletNode.connect(gainEngine, 1);
+  workletNode.connect(gainOutlet, 2);
+  gainIntake.connect(gainNode);
+  gainEngine.connect(gainNode);
+  gainOutlet.connect(gainNode);
+
+  isRunning = true;
+  document.getElementById('btnStart').textContent = 'Stop Engine';
+  document.getElementById('status').textContent = 'Running';
+
+  requestAnimationFrame(renderLoop);
+}
+
+function stopEngine() {
+  if (workletNode) {
+    workletNode.disconnect();
+    workletNode = null;
+  }
+  if (gainNode) { gainNode.disconnect(); gainNode = null; }
+  if (gainIntake) { gainIntake.disconnect(); gainIntake = null; }
+  if (gainEngine) { gainEngine.disconnect(); gainEngine = null; }
+  if (gainOutlet) { gainOutlet.disconnect(); gainOutlet = null; }
+  if (analyserNode) { analyserNode.disconnect(); analyserNode = null; }
+
+  isRunning = false;
+  profilePlaying = false;
+  currentProfile = null;
+
+  document.getElementById('btnStart').textContent = 'Start Engine';
+  document.getElementById('status').textContent = 'Stopped';
+  document.getElementById('btnStopProfile').disabled = true;
+  document.getElementById('sliderProgress').disabled = true;
+  meterPeakEl.style.width = '0%';
+  meterRmsEl.style.width = '0%';
+
+  // Clear canvases
+  spectrogramCtx.fillStyle = '#0a0a1a';
+  spectrogramCtx.fillRect(0, 0, canvasSpectrogram.width, canvasSpectrogram.height);
+  waveformCtx.fillStyle = '#0a0a1a';
+  waveformCtx.fillRect(0, 0, canvasWaveform.width, canvasWaveform.height);
+}
+
+function updateEngineParams() {
+  if (!workletNode) return;
+  const throttleParam = workletNode.parameters.get('throttle');
+  const rpmParam = workletNode.parameters.get('rpm');
+  if (throttleParam) throttleParam.value = engineThrottle;
+  if (rpmParam) rpmParam.value = engineRpm;
+}
+
+// ─── Manual Controls ──────────────────────────────────────────────
+
+let engineRpm = 0, engineThrottle = 0;
+
+document.getElementById('btnStart').addEventListener('click', () => {
+  if (isRunning) stopEngine(); else startEngine();
+});
+
+document.getElementById('selCylinders').addEventListener('change', () => {
+  if (workletNode) {
+    workletNode.port.postMessage({ cylinders: parseInt(document.getElementById('selCylinders').value) });
+  }
+});
+
+document.getElementById('sliderRpm').addEventListener('input', (e) => {
+  engineRpm = parseFloat(e.target.value);
+  document.getElementById('lblRpm').textContent = Math.round(engineRpm);
+  if (!profilePlaying) updateEngineParams();
+});
+
+document.getElementById('sliderThrottle').addEventListener('input', (e) => {
+  engineThrottle = parseFloat(e.target.value) / 100;
+  document.getElementById('lblThrottle').textContent = Math.round(e.target.value) + ' %';
+  if (!profilePlaying) updateEngineParams();
+});
+
+document.getElementById('sliderVolume').addEventListener('input', (e) => {
+  const v = parseFloat(e.target.value) / 100;
+  document.getElementById('lblVolume').textContent = Math.round(e.target.value) + ' %';
+  if (gainNode) gainNode.gain.value = v;
+});
+
+document.getElementById('sliderGainIntake').addEventListener('input', (e) => {
+  const v = parseFloat(e.target.value) / 100;
+  document.getElementById('lblGainIntake').textContent = Math.round(e.target.value) + '%';
+  if (gainIntake) gainIntake.gain.value = v;
+});
+
+document.getElementById('sliderGainEngine').addEventListener('input', (e) => {
+  const v = parseFloat(e.target.value) / 100;
+  document.getElementById('lblGainEngine').textContent = Math.round(e.target.value) + '%';
+  if (gainEngine) gainEngine.gain.value = v;
+});
+
+document.getElementById('sliderGainOutlet').addEventListener('input', (e) => {
+  const v = parseFloat(e.target.value) / 100;
+  document.getElementById('lblGainOutlet').textContent = Math.round(e.target.value) + '%';
+  if (gainOutlet) gainOutlet.gain.value = v;
+});
+
+// ─── Drive Profile Controls ───────────────────────────────────────
+
+document.querySelectorAll('.profile-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!isRunning) return;
+    const name = btn.dataset.profile;
+    const profile = DriveProfiles[name];
+    if (!profile) return;
+
+    // Stop any other active profile
+    document.querySelectorAll('.profile-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    currentProfile = profile;
+    profileStartTime = audioCtx.currentTime;
+    profilePlaying = true;
+
+    document.getElementById('btnStopProfile').disabled = false;
+    document.getElementById('sliderProgress').disabled = false;
+    document.getElementById('sliderRpm').disabled = true;
+    document.getElementById('sliderThrottle').disabled = true;
+  });
+});
+
+document.getElementById('btnStopProfile').addEventListener('click', () => {
+  profilePlaying = false;
+  currentProfile = null;
+  document.querySelectorAll('.profile-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('btnStopProfile').disabled = true;
+  document.getElementById('sliderProgress').disabled = true;
+  document.getElementById('sliderProgress').value = 0;
+  document.getElementById('lblProgress').textContent = '0%';
+  document.getElementById('sliderRpm').disabled = false;
+  document.getElementById('sliderThrottle').disabled = false;
+});
+
+function updateProfile() {
+  if (!currentProfile || !audioCtx) return;
+  const elapsed = audioCtx.currentTime - profileStartTime;
+  const duration = profileDuration(currentProfile);
+  const progress = Math.min(elapsed / duration, 1);
+
+  const { rpm, throttle } = interpolateProfile(currentProfile, elapsed);
+
+  // Apply RPM and throttle with smooth transition
+  engineRpm = rpm;
+  engineThrottle = throttle;
+  updateEngineParams();
+
+  // Update UI
+  document.getElementById('sliderRpm').value = rpm;
+  document.getElementById('lblRpm').textContent = Math.round(rpm);
+  document.getElementById('sliderThrottle').value = Math.round(throttle * 100);
+  document.getElementById('lblThrottle').textContent = Math.round(throttle * 100) + ' %';
+  document.getElementById('sliderProgress').value = progress * 100;
+  document.getElementById('lblProgress').textContent = Math.round(progress * 100) + '%';
+
+  // Auto-stop at end
+  if (progress >= 1) {
+    document.getElementById('btnStopProfile').click();
+  }
+}
+
+// ─── Level Meters ─────────────────────────────────────────────────
+
+function updateLevelMeters() {
+  if (!analyserNode || !isRunning) return;
+
+  // Get peak from time domain data
+  const timeData = new Uint8Array(analyserNode.fftSize);
+  analyserNode.getByteTimeDomainData(timeData);
+
+  let peak = 0, rms = 0;
+  for (let i = 0; i < timeData.length; i++) {
+    const v = (timeData[i] - 128) / 128;
+    peak = Math.max(peak, Math.abs(v));
+    rmsAccum += v * v;
+    rmsCount++;
+  }
+
+  // Smooth decay for peak
+  if (peak > peakLevel) {
+    peakLevel = peak;
+  } else {
+    peakLevel *= 0.95; // Decay
+  }
+
+  rmsLevel = Math.sqrt(rmsAccum / Math.max(rmsCount, 1));
+  rmsAccum = 0;
+
+  const peakDb = Math.max(0, peakLevel * 1.4) * 100; // Scale for display
+  const rmsDb = Math.max(0, rmsLevel * 3) * 100;
+
+  meterPeakEl.style.width = Math.min(100, peakDb) + '%';
+  meterRmsEl.style.width = Math.min(100, rmsDb) + '%';
+}
+
+// ─── Spectrogram ──────────────────────────────────────────────────
+
+function drawSpectrogram() {
+  if (!analyserNode || !isRunning) return;
+
+  const freqData = new Uint8Array(analyserNode.frequencyBinCount);
+  analyserNode.getByteFrequencyData(freqData);
+
+  const w = spectrogramWidth;
+  const h = spectrogramHeight;
+  const barWidth = w / (freqData.length * 0.4); // Show up to ~20kHz
+
+  // Scroll existing image left
+  const imgData = spectrogramCtx.getImageData(SPECTROGRAM_SCROLL_SPEED, 0, w - SPECTROGRAM_SCROLL_SPEED, h);
+  spectrogramCtx.putImageData(imgData, 0, 0);
+
+  // Draw new column on the right
+  for (let i = 0; i < h; i++) {
+    // Map pixel row to frequency bin (log scale)
+    const freqIndex = Math.floor(Math.pow(i / h, 1.5) * freqData.length * 0.4);
+    const value = freqData[Math.min(freqIndex, freqData.length - 1)] || 0;
+
+    // Color: dark blue (low) → green → yellow → red (high)
+    const r = Math.min(255, value * 2);
+    const g = Math.min(255, value * 1.2);
+    const b = Math.min(255, value * 0.5);
+
+    spectrogramCtx.fillStyle = `rgb(${r|0},${g|0},${b|0})`;
+    spectrogramCtx.fillRect(w - SPECTROGRAM_SCROLL_SPEED, h - i - 1, SPECTROGRAM_SCROLL_SPEED, 1);
+  }
+}
+
+// ─── Waveform ─────────────────────────────────────────────────────
+
+function drawWaveform() {
+  if (!analyserNode || !isRunning) return;
+
+  const timeData = new Uint8Array(analyserNode.fftSize);
+  analyserNode.getByteTimeDomainData(timeData);
+
+  const w = canvasWaveform.getBoundingClientRect().width;
+  const h = canvasWaveform.getBoundingClientRect().height;
+
+  waveformCtx.fillStyle = '#0a0a1a';
+  waveformCtx.fillRect(0, 0, w, h);
+
+  // Draw center line
+  waveformCtx.strokeStyle = '#333';
+  waveformCtx.lineWidth = 1;
+  waveformCtx.beginPath();
+  waveformCtx.moveTo(0, h / 2);
+  waveformCtx.lineTo(w, h / 2);
+  waveformCtx.stroke();
+
+  // Draw waveform
+  waveformCtx.strokeStyle = '#00d4ff';
+  waveformCtx.lineWidth = 1.5;
+  waveformCtx.beginPath();
+
+  const sliceWidth = w / timeData.length;
+  let x = 0;
+  for (let i = 0; i < timeData.length; i++) {
+    const v = timeData[i] / 128.0;
+    const y = v * h / 2;
+    if (i === 0) waveformCtx.moveTo(x, y);
+    else waveformCtx.lineTo(x, y);
+    x += sliceWidth;
+  }
+  waveformCtx.stroke();
+}
+
+// ─── Render Loop ──────────────────────────────────────────────────
+
+function renderLoop() {
+  if (!isRunning) return;
+
+  // Update drive profile
+  if (profilePlaying) updateProfile();
+
+  // Update UI displays (even without profile playing, show current RPM)
+  if (!profilePlaying) {
+    document.getElementById('lblRpm').textContent = Math.round(engineRpm);
+  }
+
+  // Update meters and displays
+  updateLevelMeters();
+  drawSpectrogram();
+  drawWaveform();
+
+  requestAnimationFrame(renderLoop);
+}
+
+// ─── Init ─────────────────────────────────────────────────────────
+
+function initCanvases() {
+  const sCtx = initCanvas(canvasSpectrogram);
+  sCtx.fillStyle = '#0a0a1a';
+  sCtx.fillRect(0, 0, canvasSpectrogram.width, canvasSpectrogram.height);
+  spectrogramCtx = sCtx;
+
+  const wCtx = initCanvas(canvasWaveform);
+  wCtx.fillStyle = '#0a0a1a';
+  wCtx.fillRect(0, 0, canvasWaveform.width, canvasWaveform.height);
+  waveformCtx = wCtx;
+}
+
+window.addEventListener('load', () => {
+  initCanvases();
+
+  // Set initial labels
+  document.getElementById('lblRpm').textContent = '0';
+  document.getElementById('lblThrottle').textContent = '0 %';
+  document.getElementById('lblVolume').textContent = '50 %';
+  document.getElementById('lblProgress').textContent = '0%';
+});
+
+</script>
+
+</body>
+</html>
