@@ -1,6 +1,6 @@
 # Engine Sound Generator
 
-Physically-informed car engine sound synthesis for virtual and augmented environments, using the Web Audio API.
+Procedural engine sound synthesis for games and interactive applications, using the Web Audio API.
 
 Derived from [Antonio-R1/engine-sound-generator](https://github.com/Antonio-R1/engine-sound-generator) — see [Attribution](#attribution) below.
 
@@ -12,159 +12,126 @@ Based on the ideas from [this paper](https://www.researchgate.net/publication/28
 npm install engine-sound-generator
 ```
 
-**Peer dependency:** `three` ≥ 0.150.0, < 1.0.0 (optional — required only for the Three.js adaptor).
+**Peer dependency:** `three` ≥ 0.158.0 (optional — required only for the Three.js adapter).
 
-## Usage
-
-### With Three.js
+## Quick Start
 
 ```javascript
-import {
-  ThreeEngineAudioSource,
-  EngineAudioListener,
-  DEFAULT_PRESET,
-  type EnginePreset,
-} from "engine-sound-generator/three";
+import { ProceduralEngineAudio, SilentEngineAudio } from 'engine-sound-generator';
 
-// Create a custom audio listener that tracks world position.
-const listener = new EngineAudioListener();
+// 1. Resume AudioContext from a user gesture
+await audioContext.resume();
 
-// Load the AudioWorklet module before creating the source.
-const workletUrl = new URL("engine-sound-generator/worklet.js", import.meta.url);
-await AudioContext.audioWorklet.addModule(workletUrl.href);
-
-// Create the engine audio source with custom parameters.
-const audioSource = new ThreeEngineAudioSource({
-  listener,
-  parameters: { cylinders: 6, ...DEFAULT_PRESET },
-});
-
-// Control the engine.
-audioSource.setRpm(2000);
-audioSource.setThrottle(0.5);
-
-// Attach to a Three.js object and add to scene.
-mesh.add(audioSource);
-scene.add(mesh);
-```
-
-### Standalone (no Three.js)
-
-The core DSP modules can be used without Three.js:
-
-```javascript
-import {
-  Engine,
-  SoundEngine,
-  SplineInterpolation,
-  Cylinder,
-  Muffler,
-  Waveguide,
-  DelayLine,
-  LowpassFilter,
-} from "engine-sound-generator";
-
-// Simple engine simulator.
-const engine = new Engine();
+// 2. Initialize the engine
+const engine = new ProceduralEngineAudio();
+engine.initialize(audioContext);
 engine.start();
-engine.update(0.016); // 60 Hz tick
-console.log(engine.rpm, engine.throttle);
+
+// 3. Drive the engine
+engine.setRpm(3000, audioContext.currentTime, 0.05);
+engine.setThrottle(0.5, audioContext.currentTime, 0.02);
+
+// 4. Clean up when done
+engine.dispose();
 ```
 
-### AudioWorklet (low-level)
-
-The worklet file is shipped as a separate asset and can be loaded directly:
+### Three.js Integration
 
 ```javascript
-const workletUrl = new URL("engine-sound-generator/worklet.js", import.meta.url);
-await audioContext.audioWorklet.addModule(workletUrl.href);
-const node = new AudioWorkletNode(audioContext, "engine-sound-processor", {
-  numberOfInputs: 0,
-  numberOfOutputs: 3,
-  processorOptions: { cylinders: 4, /* ... */ },
-});
+import { ThreeEngineAudioSource } from 'engine-sound-generator/three';
+
+const listener = new THREE.AudioListener();
+camera.add(listener);
+
+const engine = new ProceduralEngineAudio();
+engine.initialize(audioContext);
+engine.start();
+
+const car = new THREE.Object3D();
+const source = new ThreeEngineAudioSource(engine, listener, car);
+source.setEnableDoppler(true); // optional
+
+// In your game loop:
+source.update(dt);
 ```
 
-The worklet has three output channels:
-1. **Intake noise**
-2. **Engine block vibrations**
-3. **Outlet / exhaust sound**
+### Drivetrain + Presets
 
-## Bundler usage
+```javascript
+import { EngineAudioController, cityInline4, tinyInline2, muscleV8 } from 'engine-sound-generator';
 
-### Vite
+const drivetrain = new DrivetrainAudioModel({ idleRpm: 700, redline: 7200 });
+const controller = new EngineAudioController({ audioContext, drivetrain, preset: cityInline4 });
 
-Vite handles the worklet as a standalone asset when using `new URL(..., import.meta.url)`. No special configuration needed.
+// In your game loop:
+controller.update({ speedMps: 20, throttle: 0.5, braking: false, airborne: false }, dt);
+```
+
+**Presets:** `cityInline4` (inline-4), `tinyInline2` (buzzy 2-cyl), `muscleV8` (throaty V8). Switch at runtime with `controller.setPreset()`.
+
+### Silent Fallback
+
+```javascript
+import { SilentEngineAudio } from 'engine-sound-generator';
+
+const engine = new SilentEngineAudio(); // no-op, same API
+engine.initialize(audioContext);
+engine.start(); // safe even if worklet failed to load
+```
+
+## Demo
+
+Open `src/engine_sound_generator/demo.htm` in a browser to hear the engine sounds interactively. Features:
+
+- Three engine presets (Inline-2, Inline-4, V8)
+- RPM and throttle controls
+- Scripted drive profiles (idle, city driving, full-throttle sweep, gear shifts)
+- Per-channel gain controls (intake, engine block, outlet)
+- Live level meters and waveform display
+
+> **Note:** Must be served via HTTP (not `file://`) due to AudioWorklet restrictions.
 
 ```bash
-npx vite build
+npx serve src/engine_sound_generator
+# or
+npx http-server src/engine_sound_generator
 ```
 
-The worklet is emitted as a separate chunk (e.g., `engine_sound_generator_worklet-*.js`).
-
-### Other bundlers
-
-Ensure the worklet file is copied to the output directory and the URL is resolved at runtime. You may need a plugin or loader to handle `.js` assets.
-
-## API
-
-### Public types
-
-| Type | Description |
-|------|-------------|
-| `EnginePreset` | Engine configuration: cylinders, waveguide lengths, reflection factors, muffler elements, etc. |
-| `VehicleAudioState` | Current vehicle state: `rpm` and `throttle`. |
-| `EngineOptions` | Options for the standalone engine simulator. |
-| `CylinderConfig` | Configuration for a single cylinder. |
-| `MufflerConfig` | Configuration for the muffler. |
-
-### Public classes
-
-| Class | Package | Description |
-|-------|---------|-------------|
-| `ThreeEngineAudioSource` | `engine-sound-generator/three` | Three.js engine audio source with AudioWorklet. |
-| `EngineAudio` | `engine-sound-generator/three` | Base class for worklet-based engine audio in Three.js. |
-| `EngineAudioListener` | `engine-sound-generator/three` | AudioListener that tracks world position for Doppler. |
-| `Engine` | `engine-sound-generator` | Standalone engine simulator (RPM dynamics). |
-| `SoundEngine` | `engine-sound-generator` | Three.js-based audio generator (older approach). |
-| `Cylinder` | `engine-sound-generator` | Single cylinder model. |
-| `Muffler` | `engine-sound-generator` | Muffler model. |
-| `Waveguide` | `engine-sound-generator` | Waveguide model. |
-| `DelayLine` | `engine-sound-generator` | Delay line primitive. |
-| `LowpassFilter` | `engine-sound-generator` | Lowpass filter primitive. |
-| `SplineInterpolation` | `engine-sound-generator` | Cubic spline interpolation. |
-
-## Package structure
+## Package Structure
 
 ```
 engine-sound-generator/
-├── lib/
-│   ├── index.js                    # Root exports (standalone + DSP)
+├── dist/
+│   ├── index.js                  # Root exports
 │   ├── index.d.ts
-│   ├── engine_sound_generator_worklet.js   # AudioWorklet asset
-│   ├── engine_sound_generator/         # DSP modules
-│   └── three_adaptor/                # Three.js integration
-│       └── engine_audio_source.js
-├── LICENSE.engine-sound-generator  # Upstream MIT attribution
+│   ├── engine_sound_generator_worklet.js  # AudioWorklet asset
+│   └── engine_sound_generator/
+│       ├── dsp.js                # DSP primitives
+│       ├── procedural.js         # ProceduralEngineAudio
+│       ├── three_adapter.js      # Three.js integration
+│       └── drivetrain.js         # Drivetrain + presets
+├── LICENSE.engine-sound-generator # Upstream MIT attribution
 └── package.json
 ```
 
-### Exports map
+### Exports
 
-| Subpath | Types | Import |
-|---------|-------|--------|
-| `engine-sound-generator` | `lib/index.d.ts` | `lib/index.js` |
-| `engine-sound-generator/three` | `lib/three_adaptor/engine_audio_source.d.ts` | `lib/three_adaptor/engine_audio_source.js` |
-| `engine-sound-generator/worklet.js` | — | `lib/engine_sound_generator_worklet.js` |
+| Subpath | Description |
+|---------|-------------|
+| `engine-sound-generator` | Core + DSP (no Three.js needed) |
+| `engine-sound-generator/three` | Three.js adapter |
+| `engine-sound-generator/drivetrain` | Drivetrain model + presets |
+| `engine-sound-generator/worklet` | AudioWorklet module URL |
 
-## Future work
+## Building
 
-- **WebAssembly build:** The original project includes a Wasm build for improved performance and reduced glitches. This is planned for a future release.
+```bash
+npm run build    # TypeScript compile + copy worklet
+npm test         # Run unit + regression tests
+```
 
 ## Attribution
 
 This package is derived from [Antonio-R1/engine-sound-generator](https://github.com/Antonio-R1/engine-sound-generator), originally published under the MIT license. See `LICENSE.engine-sound-generator` for the full upstream notice.
-
-The DSP modules (`cylinder.ts`, `engine.ts`, `engine_sound_generator.ts`, `engine_sound_generator_worklet.ts`, `lowpass_filter.ts`, `muffler.ts`, `spline_interpolation.ts`, `waveguide.ts`) retain derivative-work headers.
 
 <a id="1">[1]</a> Baldan, Stefano & Lachambre, Helene & Delle Monache, Stefano & Boussard, Patrick. (2015). Physically informed car engine sound synthesis for virtual and augmented environments. 10.1109/SIVE.2015.7361287.

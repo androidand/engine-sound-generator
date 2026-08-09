@@ -1,234 +1,411 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Engine Sound Generator Demo</title>
-    <style>
-        body { font-family: sans-serif; max-width: 800px; margin: 2em auto; padding: 0 1em; }
-        .controls { margin: 1em 0; }
-        label { display: inline-block; width: 120px; }
-        button { padding: 0.5em 1em; margin: 0.25em; cursor: pointer; }
-        .status { padding: 0.5em; margin: 0.5em 0; border-radius: 4px; }
-        .status.active { background: #d4edda; }
-        .status.error { background: #f8d7da; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Engine Sound Generator — Demo</title>
+<style>
+   * { box-sizing: border-box; margin: 0; padding: 0; }
+   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f0f1a; color: #e0e0e0; padding: 20px; min-height: 100vh; }
+   h1 { text-align: center; margin-bottom: 6px; color: #00d4ff; font-size: 1.6em; }
+   .subtitle { text-align: center; color: #666; margin-bottom: 24px; font-size: 0.9em; }
+   .panel { background: #1a1a2e; border-radius: 10px; padding: 20px; margin-bottom: 16px; border: 1px solid #2a2a4a; }
+   h2 { color: #7ec8e3; margin-bottom: 12px; font-size: 1.1em; }
+   .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 10px; }
+   .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px; }
+   label { font-size: 0.85em; color: #aaa; }
+   input[type=range] { width: 100%; accent-color: #00d4ff; }
+   .value { font-size: 0.85em; color: #00d4ff; text-align: right; }
+   .field .row { margin-bottom: 0; }
+   button { background: #0f3460; color: #e0e0e0; border: 1px solid #00d4ff; padding: 10px 24px; border-radius: 6px; cursor: pointer; font-size: 1em; transition: all 0.15s; }
+   button:hover { background: #00d4ff; color: #0f0f1a; }
+   button:disabled { opacity: 0.4; cursor: not-allowed; }
+   button.active { background: #e94560; border-color: #e94560; color: #fff; }
+   select { background: #0f3460; color: #e0e0e0; border: 1px solid #00d4ff; padding: 6px 10px; border-radius: 4px; font-size: 0.9em; }
+   #status { margin-left: 12px; font-size: 0.9em; }
+   .meter-container { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 120px; }
+   .meter-bar { width: 100%; height: 14px; background: #0a0a1a; border-radius: 3px; overflow: hidden; border: 1px solid #333; }
+   .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #00ff00, #ffff00, #ff0000); border-radius: 3px; transition: width 0.05s; }
+   .meter-label { font-size: 0.75em; color: #888; }
+   .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+   @media (max-width: 800px) { .two-col { grid-template-columns: 1fr; } }
+   canvas { width: 100%; border-radius: 6px; background: #0a0a1a; display: block; height: 180px; }
+   .profile-btn { min-width: 130px; }
+   .preset-btn { min-width: 100px; font-size: 0.85em; }
+   .preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+   .info { text-align: center; color: #555; margin-top: 20px; font-size: 0.8em; }
+</style>
 </head>
 <body>
-    <h1>Engine Sound Generator</h1>
-    <p>A Web Audio API engine sound synthesizer using waveguide models.</p>
-    
-    <div id="status" class="status">Click "Start Engine" to begin</div>
-    
-    <div class="controls">
-        <button id="startBtn">Start Engine</button>
-        <button id="stopBtn" disabled>Stop Engine</button>
-        
-        <hr>
-        
-        <label>Preset:</label>
-        <select id="presetSelect">
-            <option value="cityInline4">City Inline-4</option>
-            <option value="tinyInline2">Tiny Inline-2</option>
-            <option value="muscleV8">Muscle V8</option>
-        </select>
-        
-        <hr>
-        
-        <label>Throttle:</label>
-        <input type="range" id="throttleSlider" min="0" max="100" value="0" disabled>
-        <span id="throttleValue">0%</span>
-        
-        <label>Speed:</label>
-        <input type="range" id="speedSlider" min="0" max="100" value="0" disabled>
-        <span id="speedValue">0 km/h</span>
-        
-        <hr>
-        
-        <button id="accelBtn" disabled>Hold to Accelerate</button>
-        <button id="brakeBtn" disabled>Hold to Brake</button>
-    </div>
-    
-    <script type="module">
-        import { 
-            ProceduralEngineAudio, 
-            EngineAudioController,
-            cityInline4,
-            tinyInline2,
-            muscleV8
-        } from './procedural.js';
-        
-        const presets = {
-            cityInline4,
-            tinyInline2,
-            muscleV8
-        };
-        
-        let controller = null;
-        let audioContext = null;
-        let isAccelerating = false;
-        let isBraking = false;
-        let speedMps = 0;
-        let throttle = 0;
-        let animationId = null;
-        
-        const statusEl = document.getElementById('status');
-        const startBtn = document.getElementById('startBtn');
-        const stopBtn = document.getElementById('stopBtn');
-        const presetSelect = document.getElementById('presetSelect');
-        const throttleSlider = document.getElementById('throttleSlider');
-        const speedSlider = document.getElementById('speedSlider');
-        const throttleValue = document.getElementById('throttleValue');
-        const speedValue = document.getElementById('speedValue');
-        const accelBtn = document.getElementById('accelBtn');
-        const brakeBtn = document.getElementById('brakeBtn');
-        
-        function updateStatus(msg, type = '') {
-            statusEl.textContent = msg;
-            statusEl.className = 'status ' + type;
-        }
-        
-        async function startEngine() {
-            try {
-                audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                await audioContext.resume();
-                
-                const presetName = presetSelect.value;
-                const preset = presets[presetName];
-                
-                controller = new EngineAudioController({
-                    audioContext,
-                    preset
-                });
-                
-                controller.engine.setMasterGain(0.5, audioContext.currentTime, 0.1);
-                
-                startBtn.disabled = true;
-                stopBtn.disabled = false;
-                throttleSlider.disabled = false;
-                speedSlider.disabled = false;
-                accelBtn.disabled = false;
-                brakeBtn.disabled = false;
-                
-                updateStatus('Engine running - use controls to drive', 'active');
-                
-                startSimulation();
-            } catch (err) {
-                updateStatus('Error: ' + err.message, 'error');
-                console.error(err);
-            }
-        }
-        
-        function stopEngine() {
-            if (controller) {
-                controller.dispose();
-                controller = null;
-            }
-            
-            if (animationId) {
-                cancelAnimationFrame(animationId);
-                animationId = null;
-            }
-            
-            startBtn.disabled = false;
-            stopBtn.disabled = true;
-            throttleSlider.disabled = true;
-            speedSlider.disabled = true;
-            accelBtn.disabled = true;
-            brakeBtn.disabled = true;
-            
-            speedMps = 0;
-            throttle = 0;
-            updateSpeedDisplay();
-            
-            updateStatus('Engine stopped', '');
-        }
-        
-        function switchPreset() {
-            if (!controller) return;
-            
-            const presetName = presetSelect.value;
-            const preset = presets[presetName];
-            
-            controller.setPreset(preset);
-            updateStatus('Switched to ' + presetName, 'active');
-        }
-        
-        function startSimulation() {
-            let lastTime = performance.now();
-            
-            function simulate() {
-                if (!controller) return;
-                
-                const now = performance.now();
-                const delta = (now - lastTime) / 1000;
-                lastTime = now;
-                
-                // Update throttle from slider
-                const targetThrottle = throttleSlider.value / 100;
-                throttle = targetThrottle;
-                
-                // Update speed based on acceleration/braking
-                if (isAccelerating) {
-                    speedMps += delta * 5; // 5 m/s² acceleration
-                } else if (isBraking) {
-                    speedMps -= delta * 10; // 10 m/s² braking
-                } else {
-                    speedMps -= delta * 2; // natural deceleration
-                }
-                
-                speedMps = Math.max(0, Math.min(speedMps, 33.5)); // 0-120 km/h
-                
-                // Update controller
-                controller.update({
-                    speedMps,
-                    throttle,
-                    braking: isBraking,
-                    airborne: false
-                }, delta);
-                
-                updateSpeedDisplay();
-                
-                animationId = requestAnimationFrame(simulate);
-            }
-            
-            simulate();
-        }
-        
-        function updateSpeedDisplay() {
-            const kmh = Math.round(speedMps * 3.6);
-            speedValue.textContent = kmh + ' km/h';
-            throttleValue.textContent = Math.round(throttle * 100) + '%';
-        }
-        
-        // Event listeners
-        startBtn.addEventListener('click', startEngine);
-        stopBtn.addEventListener('click', stopEngine);
-        presetSelect.addEventListener('change', switchPreset);
-        
-        throttleSlider.addEventListener('input', () => {
-            throttleValue.textContent = throttleSlider.value + '%';
-        });
-        
-        speedSlider.addEventListener('input', () => {
-            speedMps = (speedSlider.value / 100) * 33.5;
-            updateSpeedDisplay();
-        });
-        
-        accelBtn.addEventListener('mousedown', () => { isAccelerating = true; });
-        accelBtn.addEventListener('mouseup', () => { isAccelerating = false; });
-        accelBtn.addEventListener('mouseleave', () => { isAccelerating = false; });
-        
-        brakeBtn.addEventListener('mousedown', () => { isBraking = true; });
-        brakeBtn.addEventListener('mouseup', () => { isBraking = false; });
-        brakeBtn.addEventListener('mouseleave', () => { isBraking = false; });
-        
-        // Touch support
-        accelBtn.addEventListener('touchstart', (e) => { e.preventDefault(); isAccelerating = true; });
-        accelBtn.addEventListener('touchend', (e) => { e.preventDefault(); isAccelerating = false; });
-        
-        brakeBtn.addEventListener('touchstart', (e) => { e.preventDefault(); isBraking = true; });
-        brakeBtn.addEventListener('touchend', (e) => { e.preventDefault(); isBraking = false; });
-    </script>
+
+<h1>Engine Sound Generator</h1>
+<p class="subtitle">Procedural engine sound synthesis via AudioWorklet</p>
+
+<div class="panel" style="text-align:center;">
+   <button id="btnStart" style="font-size:1.2em; padding:12px 40px;">Start Engine</button>
+   <span id="status">Stopped</span>
+</div>
+
+<div class="two-col">
+   <div class="panel">
+      <h2>Engine Controls</h2>
+      <div class="field">
+         <label>Engine Preset</label>
+         <div class="preset-row">
+            <button class="preset-btn" data-preset="cityInline4">Inline-4</button>
+            <button class="preset-btn active" data-preset="tinyInline2">Inline-2</button>
+            <button class="preset-btn" data-preset="muscleV8">V8</button>
+         </div>
+      </div>
+      <div class="field">
+         <label>Cylinder Count</label>
+         <select id="selCylinders">
+            <option value="2">2 cylinders</option>
+            <option value="4" selected>4 cylinders</option>
+            <option value="6">6 cylinders</option>
+            <option value="8">8 cylinders</option>
+         </select>
+      </div>
+      <div class="field">
+         <label>RPM: <span id="lblRpm" class="value">0</span></label>
+         <input type="range" id="sliderRpm" min="0" max="8000" step="10" value="0">
+      </div>
+      <div class="field">
+         <label>Throttle: <span id="lblThrottle" class="value">0 %</span></label>
+         <input type="range" id="sliderThrottle" min="0" max="100" step="1" value="0">
+      </div>
+      <div class="field">
+         <label>Master Volume: <span id="lblVolume" class="value">50 %</span></label>
+         <input type="range" id="sliderVolume" min="0" max="100" step="1" value="50">
+      </div>
+   </div>
+
+   <div class="panel">
+      <h2>Channel Gains</h2>
+      <div class="field">
+         <div class="row">
+            <div class="meter-container">
+               <label>Intake: <span id="lblGainIntake">100%</span></label>
+               <input type="range" id="sliderGainIntake" min="0" max="200" step="1" value="100">
+            </div>
+            <div class="meter-container">
+               <label>Engine: <span id="lblGainEngine">100%</span></label>
+               <input type="range" id="sliderGainEngine" min="0" max="200" step="1" value="100">
+            </div>
+            <div class="meter-container">
+               <label>Outlet: <span id="lblGainOutlet">100%</span></label>
+               <input type="range" id="sliderGainOutlet" min="0" max="200" step="1" value="100">
+            </div>
+         </div>
+      </div>
+      <div class="field" style="margin-top:12px;">
+         <h2>Level Meters</h2>
+         <div class="row">
+            <div class="meter-container">
+               <div class="meter-bar"><div id="meterPeak" class="meter-fill" style="width:0%;"></div></div>
+               <span class="meter-label">Peak</span>
+            </div>
+            <div class="meter-container">
+               <div class="meter-bar"><div id="meterRms" class="meter-fill" style="width:0%;"></div></div>
+               <span class="meter-label">RMS</span>
+            </div>
+         </div>
+      </div>
+   </div>
+</div>
+
+<div class="panel">
+   <h2>Scripted Drive Profiles</h2>
+   <div class="row">
+      <button class="profile-btn" data-profile="idle">Idle</button>
+      <button class="profile-btn" data-profile="city">City Driving</button>
+      <button class="profile-btn" data-profile="sweep">Full-Throttle Sweep</button>
+      <button class="profile-btn" data-profile="shift">Gear Shifts</button>
+      <button id="btnStopProfile" disabled>Stop</button>
+   </div>
+   <div class="row" style="margin-top:8px;">
+      <label>Progress: <span id="lblProgress" style="color:#00d4ff;">0%</span></label>
+      <input type="range" id="sliderProgress" min="0" max="100" step="1" value="0" style="flex:1;" disabled>
+   </div>
+</div>
+
+<div class="panel">
+   <h2>Waveform</h2>
+   <canvas id="canvasWaveform"></canvas>
+</div>
+
+<p class="info">Derived from Antonio-R1/engine-sound-generator — MIT License</p>
+
+<script>
+const DriveProfiles = {
+   idle: [{ time: 0, rpm: 750, throttle: 0.02 }, { time: 10, rpm: 750, throttle: 0.02 }],
+   city: [
+      { time: 0, rpm: 0, throttle: 0 }, { time: 1, rpm: 750, throttle: 0.05 },
+      { time: 3, rpm: 750, throttle: 0.05 }, { time: 5, rpm: 1500, throttle: 0.3 },
+      { time: 7, rpm: 1200, throttle: 0.15 }, { time: 9, rpm: 1800, throttle: 0.35 },
+      { time: 11, rpm: 1000, throttle: 0.1 }, { time: 13, rpm: 2000, throttle: 0.4 },
+      { time: 15, rpm: 1500, throttle: 0.2 }, { time: 17, rpm: 750, throttle: 0.05 },
+      { time: 20, rpm: 750, throttle: 0.05 },
+   ],
+   sweep: [
+      { time: 0, rpm: 800, throttle: 0.02 }, { time: 1, rpm: 1000, throttle: 0.8 },
+      { time: 5, rpm: 6000, throttle: 1.0 }, { time: 6, rpm: 6000, throttle: 0.0 },
+      { time: 7, rpm: 800, throttle: 0.02 }, { time: 8, rpm: 1000, throttle: 0.8 },
+      { time: 12, rpm: 7000, throttle: 1.0 }, { time: 13, rpm: 7000, throttle: 0.0 },
+      { time: 14, rpm: 800, throttle: 0.02 },
+   ],
+   shift: [
+      { time: 0, rpm: 800, throttle: 0.02 }, { time: 0.5, rpm: 2500, throttle: 0.7 },
+      { time: 1.5, rpm: 2500, throttle: 0.0 }, { time: 2, rpm: 1200, throttle: 0.02 },
+      { time: 2.5, rpm: 3500, throttle: 0.7 }, { time: 3.5, rpm: 3500, throttle: 0.0 },
+      { time: 4, rpm: 1800, throttle: 0.02 }, { time: 4.5, rpm: 4500, throttle: 0.7 },
+      { time: 5.5, rpm: 4500, throttle: 0.0 }, { time: 6, rpm: 2200, throttle: 0.02 },
+      { time: 6.5, rpm: 5500, throttle: 0.7 }, { time: 7.5, rpm: 5500, throttle: 0.0 },
+      { time: 8, rpm: 2500, throttle: 0.02 }, { time: 8.5, rpm: 7000, throttle: 0.8 },
+      { time: 9.5, rpm: 7000, throttle: 0.0 }, { time: 10, rpm: 800, throttle: 0.02 },
+   ],
+};
+
+function interpolateProfile(profile, t) {
+   if (t <= profile[0].time) return { rpm: profile[0].rpm, throttle: profile[0].throttle };
+   if (t >= profile[profile.length - 1].time) { const l = profile[profile.length - 1]; return { rpm: l.rpm, throttle: l.throttle }; }
+   for (let i = 0; i < profile.length - 1; i++) {
+      const a = profile[i], b = profile[i + 1];
+      if (t >= a.time && t <= b.time) { const f = (t - a.time) / (b.time - a.time); return { rpm: a.rpm + (b.rpm - a.rpm) * f, throttle: a.throttle + (b.throttle - a.throttle) * f }; }
+   }
+   const l = profile[profile.length - 1]; return { rpm: l.rpm, throttle: l.throttle };
+}
+function profileDuration(p) { return p[p.length - 1].time; }
+
+let audioCtx = null, workletNode = null, gainNode = null, gainIntake = null, gainEngine = null, gainOutlet = null;
+let analyserNode = null, isRunning = false, currentProfile = null, profileStartTime = 0, profilePlaying = false;
+let engineRpm = 0, engineThrottle = 0, peakLevel = 0, rmsAccum = 0, rmsCount = 0;
+
+const canvasWaveform = document.getElementById('canvasWaveform');
+let waveformCtx;
+
+function initCanvas() {
+   const dpr = window.devicePixelRatio || 1;
+   const rect = canvasWaveform.getBoundingClientRect();
+   canvasWaveform.width = rect.width * dpr;
+   canvasWaveform.height = rect.height * dpr;
+   waveformCtx = canvasWaveform.getContext('2d');
+   waveformCtx.scale(dpr, dpr);
+}
+
+function initAudio() {
+   if (audioCtx) return;
+   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+   gainNode = audioCtx.createGain(); gainNode.gain.value = 0.5;
+   gainIntake = audioCtx.createGain(); gainIntake.gain.value = 1.0;
+   gainEngine = audioCtx.createGain(); gainEngine.gain.value = 1.0;
+   gainOutlet = audioCtx.createGain(); gainOutlet.gain.value = 1.0;
+   analyserNode = audioCtx.createAnalyser();
+   analyserNode.fftSize = 4096; analyserNode.smoothingTimeConstant = 0.85;
+   gainNode.connect(analyserNode); analyserNode.connect(audioCtx.destination);
+}
+
+async function startEngine() {
+   initAudio();
+   if (audioCtx.state === 'suspended') await audioCtx.resume();
+   initCanvas();
+   await audioCtx.audioWorklet.addModule('./engine_sound_generator_worklet.js');
+   workletNode = new AudioWorkletNode(audioCtx, 'engine-sound-processor', {
+      numberOfOutputs: 3,
+      processorOptions: {
+         cylinders: parseInt(document.getElementById('selCylinders').value),
+         intakeWaveguideLength: 120, exhaustWaveguideLength: 130, extractorWaveguideLength: 100,
+         intakeOpenReflectionFactor: 0.01, intakeClosedReflectionFactor: 0.95,
+         exhaustOpenReflectionFactor: 0.01, exhaustClosedReflectionFactor: 0.90,
+         ignitionTime: 0.016, straightPipeWaveguideLength: 128, straightPipeReflectionFactor: 0.01,
+         mufflerElementsLength: [10, 15, 20, 25], action: 0.12,
+         outletWaveguideLength: 5, outletReflectionFactor: 0.01,
+      },
+   });
+   workletNode.connect(gainIntake, 0); workletNode.connect(gainEngine, 1); workletNode.connect(gainOutlet, 2);
+   gainIntake.connect(gainNode); gainEngine.connect(gainNode); gainOutlet.connect(gainNode);
+   isRunning = true;
+   document.getElementById('btnStart').textContent = 'Stop Engine';
+   document.getElementById('status').textContent = 'Running';
+   requestAnimationFrame(renderLoop);
+}
+
+function stopEngine() {
+   if (workletNode) { workletNode.disconnect(); workletNode = null; }
+   if (gainNode) { gainNode.disconnect(); gainNode = null; }
+   if (gainIntake) { gainIntake.disconnect(); gainIntake = null; }
+   if (gainEngine) { gainEngine.disconnect(); gainEngine = null; }
+   if (gainOutlet) { gainOutlet.disconnect(); gainOutlet = null; }
+   if (analyserNode) { analyserNode.disconnect(); analyserNode = null; }
+   isRunning = false; profilePlaying = false; currentProfile = null;
+   document.getElementById('btnStart').textContent = 'Start Engine';
+   document.getElementById('status').textContent = 'Stopped';
+   document.getElementById('btnStopProfile').disabled = true;
+   document.getElementById('sliderProgress').disabled = true;
+   document.getElementById('sliderRpm').disabled = false;
+   document.getElementById('sliderThrottle').disabled = false;
+   document.getElementById('meterPeak').style.width = '0%';
+   document.getElementById('meterRms').style.width = '0%';
+   waveformCtx.fillStyle = '#0a0a1a';
+   waveformCtx.fillRect(0, 0, canvasWaveform.width / (window.devicePixelRatio || 1), canvasWaveform.height / (window.devicePixelRatio || 1));
+}
+
+function updateEngineParams() {
+   if (!workletNode) return;
+   const tp = workletNode.parameters.get('throttle');
+   const rp = workletNode.parameters.get('rpm');
+   if (tp) tp.value = engineThrottle;
+   if (rp) rp.value = engineRpm;
+}
+
+document.getElementById('btnStart').addEventListener('click', () => { if (isRunning) stopEngine(); else startEngine(); });
+
+document.getElementById('selCylinders').addEventListener('change', () => {
+   if (workletNode) workletNode.port.postMessage({ cylinders: parseInt(document.getElementById('selCylinders').value) });
+});
+
+document.getElementById('sliderRpm').addEventListener('input', (e) => {
+   engineRpm = parseFloat(e.target.value);
+   document.getElementById('lblRpm').textContent = Math.round(engineRpm);
+   if (!profilePlaying) updateEngineParams();
+});
+
+document.getElementById('sliderThrottle').addEventListener('input', (e) => {
+   engineThrottle = parseFloat(e.target.value) / 100;
+   document.getElementById('lblThrottle').textContent = Math.round(e.target.value) + ' %';
+   if (!profilePlaying) updateEngineParams();
+});
+
+document.getElementById('sliderVolume').addEventListener('input', (e) => {
+   gainNode.gain.value = parseFloat(e.target.value) / 100;
+   document.getElementById('lblVolume').textContent = Math.round(e.target.value) + ' %';
+});
+
+document.getElementById('sliderGainIntake').addEventListener('input', (e) => {
+   gainIntake.gain.value = parseFloat(e.target.value) / 100;
+   document.getElementById('lblGainIntake').textContent = Math.round(e.target.value) + '%';
+});
+document.getElementById('sliderGainEngine').addEventListener('input', (e) => {
+   gainEngine.gain.value = parseFloat(e.target.value) / 100;
+   document.getElementById('lblGainEngine').textContent = Math.round(e.target.value) + '%';
+});
+document.getElementById('sliderGainOutlet').addEventListener('input', (e) => {
+   gainOutlet.gain.value = parseFloat(e.target.value) / 100;
+   document.getElementById('lblGainOutlet').textContent = Math.round(e.target.value) + '%';
+});
+
+document.querySelectorAll('.preset-btn').forEach(btn => {
+   btn.addEventListener('click', () => {
+      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (!workletNode) return;
+      const presets = {
+         cityInline4: { intakeWaveguideLength: 120, exhaustWaveguideLength: 130, extractorWaveguideLength: 100, intakeClosedReflectionFactor: 0.95, exhaustClosedReflectionFactor: 0.90, action: 0.12 },
+         tinyInline2: { intakeWaveguideLength: 100, exhaustWaveguideLength: 100, extractorWaveguideLength: 100, intakeClosedReflectionFactor: 0.95, exhaustClosedReflectionFactor: 0.95, action: 0.1 },
+         muscleV8: { intakeWaveguideLength: 140, exhaustWaveguideLength: 150, extractorWaveguideLength: 120, intakeClosedReflectionFactor: 0.95, exhaustClosedReflectionFactor: 0.85, action: 0.08 },
+      };
+      const p = presets[btn.dataset.preset];
+      if (p) workletNode.port.postMessage(p);
+   });
+});
+
+document.querySelectorAll('.profile-btn').forEach(btn => {
+   btn.addEventListener('click', () => {
+      if (!isRunning) return;
+      const profile = DriveProfiles[btn.dataset.profile];
+      if (!profile) return;
+      document.querySelectorAll('.profile-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentProfile = profile; profileStartTime = audioCtx.currentTime; profilePlaying = true;
+      document.getElementById('btnStopProfile').disabled = false;
+      document.getElementById('sliderProgress').disabled = false;
+      document.getElementById('sliderRpm').disabled = true;
+      document.getElementById('sliderThrottle').disabled = true;
+   });
+});
+
+document.getElementById('btnStopProfile').addEventListener('click', () => {
+   profilePlaying = false; currentProfile = null;
+   document.querySelectorAll('.profile-btn').forEach(b => b.classList.remove('active'));
+   document.getElementById('btnStopProfile').disabled = true;
+   document.getElementById('sliderProgress').disabled = true;
+   document.getElementById('sliderProgress').value = 0;
+   document.getElementById('lblProgress').textContent = '0%';
+   document.getElementById('sliderRpm').disabled = false;
+   document.getElementById('sliderThrottle').disabled = false;
+});
+
+function updateProfile() {
+   if (!currentProfile || !audioCtx) return;
+   const elapsed = audioCtx.currentTime - profileStartTime;
+   const duration = profileDuration(currentProfile);
+   const progress = Math.min(elapsed / duration, 1);
+   const { rpm, throttle } = interpolateProfile(currentProfile, elapsed);
+   engineRpm = rpm; engineThrottle = throttle;
+   updateEngineParams();
+   document.getElementById('sliderRpm').value = rpm;
+   document.getElementById('lblRpm').textContent = Math.round(rpm);
+   document.getElementById('sliderThrottle').value = Math.round(throttle * 100);
+   document.getElementById('lblThrottle').textContent = Math.round(throttle * 100) + ' %';
+   document.getElementById('sliderProgress').value = progress * 100;
+   document.getElementById('lblProgress').textContent = Math.round(progress * 100) + '%';
+   if (progress >= 1) document.getElementById('btnStopProfile').click();
+}
+
+function updateLevelMeters() {
+   if (!analyserNode) return;
+   const timeData = new Uint8Array(analyserNode.fftSize);
+   analyserNode.getByteTimeDomainData(timeData);
+   let peak = 0;
+   for (let i = 0; i < timeData.length; i++) {
+      const v = (timeData[i] - 128) / 128;
+      peak = Math.max(peak, Math.abs(v));
+      rmsAccum += v * v; rmsCount++;
+   }
+   if (peak > peakLevel) peakLevel = peak; else peakLevel *= 0.95;
+   const rmsLevel = Math.sqrt(rmsAccum / Math.max(rmsCount, 1));
+   rmsAccum = 0;
+   document.getElementById('meterPeak').style.width = Math.min(100, peakLevel * 140) + '%';
+   document.getElementById('meterRms').style.width = Math.min(100, rmsLevel * 300) + '%';
+}
+
+function drawWaveform() {
+   if (!analyserNode) return;
+   const timeData = new Uint8Array(analyserNode.fftSize);
+   analyserNode.getByteTimeDomainData(timeData);
+   const w = canvasWaveform.getBoundingClientRect().width;
+   const h = canvasWaveform.getBoundingClientRect().height;
+   waveformCtx.fillStyle = '#0a0a1a';
+   waveformCtx.fillRect(0, 0, w, h);
+   waveformCtx.strokeStyle = '#333'; waveformCtx.lineWidth = 1;
+   waveformCtx.beginPath(); waveformCtx.moveTo(0, h / 2); waveformCtx.lineTo(w, h / 2); waveformCtx.stroke();
+   waveformCtx.strokeStyle = '#00d4ff'; waveformCtx.lineWidth = 1.5; waveformCtx.beginPath();
+   const sliceWidth = w / timeData.length;
+   let x = 0;
+   for (let i = 0; i < timeData.length; i++) {
+      const v = timeData[i] / 128.0; const y = v * h / 2;
+      if (i === 0) waveformCtx.moveTo(x, y); else waveformCtx.lineTo(x, y);
+      x += sliceWidth;
+   }
+   waveformCtx.stroke();
+}
+
+function renderLoop() {
+   if (!isRunning) return;
+   if (profilePlaying) updateProfile();
+   else document.getElementById('lblRpm').textContent = Math.round(engineRpm);
+   updateLevelMeters(); drawWaveform();
+   requestAnimationFrame(renderLoop);
+}
+
+window.addEventListener('load', () => {
+   initCanvas();
+   document.getElementById('lblRpm').textContent = '0';
+   document.getElementById('lblThrottle').textContent = '0 %';
+   document.getElementById('lblVolume').textContent = '50 %';
+   document.getElementById('lblProgress').textContent = '0%';
+});
+</script>
+
 </body>
 </html>
