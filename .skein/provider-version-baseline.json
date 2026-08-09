@@ -1,0 +1,42 @@
+{
+  "m3/llamaswap": {
+    "system_name": "m3",
+    "provider": "llamaswap",
+    "version": "0.1.0",
+    "commit": "abcd1234",
+    "build_date": "unknown",
+    "last_checked": "2026-07-19T05:02:46Z"
+  },
+  "m5/llamaswap": {
+    "system_name": "m5",
+    "provider": "llamaswap",
+    "version": "0.1.0",
+    "commit": "abcd1234",
+    "build_date": "unknown",
+    "last_checked": "2026-07-19T05:02:46Z"
+  },
+  "proxmox/llamaswap": {
+    "system_name": "proxmox",
+    "provider": "llamaswap",
+    "version": "0.1.0",
+    "commit": "abcd1234",
+    "build_date": "unknown",
+    "last_checked": "2026-07-19T05:02:46Z"
+  },
+  "rocky/llamaswap": {
+    "system_name": "rocky",
+    "provider": "llamaswap",
+    "version": "0.1.0",
+    "commit": "abcd1234",
+    "build_date": "unknown",
+    "last_checked": "2026-07-19T05:02:46Z"
+  },
+  "z4/llamaswap": {
+    "system_name": "z4",
+    "provider": "llamaswap",
+    "version": "0.1.0",
+    "commit": "abcd1234",
+    "build_date": "unknown",
+    "last_checked": "2026-07-19T05:02:46Z"
+  }
+}
