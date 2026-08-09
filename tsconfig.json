@@ -14,5 +14,5 @@
     "rootDir": "./src"
   },
   "include": ["src/**/*.ts", "src/**/*.js"],
-  "exclude": ["dist", "node_modules", "test", "src/three_js"]
+  "exclude": ["dist", "node_modules", "test", "src/three_js", "src/engine_sound_generator/engine_sound_generator_worklet.js", "src/engine_sound_generator/sound_generator_wasm"]
 }
