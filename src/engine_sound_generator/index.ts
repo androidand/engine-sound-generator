@@ -17,6 +17,8 @@
 export {
     ProceduralEngineAudio,
     SilentEngineAudio,
+    engineWorkletUrl,
+    loadEngineWorklet,
 } from './procedural.js';
 
 export { ThreeEngineAudioSource } from './three_adapter.js';

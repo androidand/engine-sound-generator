@@ -424,6 +424,7 @@ class EngineAudioController {
         this._drivetrain = options.drivetrain ?? new DrivetrainAudioModel();
         this._engine = new ProceduralEngineAudio();
         this._engine.initialize(options.audioContext);
+        this._engine.setParameters(options.preset);
         this._engine.start();
         this._lastUpdate = options.audioContext.currentTime;
     }

@@ -5,6 +5,15 @@
 
 import { LowpassFilter } from './dsp.js';
 
+export const engineWorkletUrl = new URL('./engine_sound_generator_worklet.js', import.meta.url).href;
+
+export const loadEngineWorklet = async (
+    context: AudioContext,
+    workletUrl = engineWorkletUrl,
+): Promise<void> => {
+    await context.audioWorklet.addModule(workletUrl);
+};
+
 /**
  * ProceduralEngineAudio — a Three.js-free engine sound core.
  * 
@@ -32,7 +41,7 @@ class ProceduralEngineAudio {
     /** Load the worklet module and construct the AudioWorkletNode + gain graph.
      * @param {AudioContext} context — must be resumed from a user gesture before this.
      */
-    initialize(context: AudioContext): void {
+    initialize(context: AudioContext, destination: AudioNode = context.destination): void {
         if (this._context) return; // idempotent
         this._context = context;
 
@@ -79,6 +88,7 @@ class ProceduralEngineAudio {
         this._gainIntake.connect(this._masterGain);
         this._gainEngineBlock.connect(this._masterGain);
         this._gainOutlet.connect(this._masterGain);
+        this._masterGain.connect(destination);
 
         this._started = false;
     }
