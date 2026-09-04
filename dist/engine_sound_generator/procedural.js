@@ -1,0 +1,200 @@
+/*
+ * Copyright (c) 2021-2022 Antonio-R1
+ * License: https://github.com/Antonio-R1/engine-sound-generator/blob/main/LICENSE | MIT
+ */
+export const engineWorkletUrl = new URL('./engine_sound_generator_worklet.js', import.meta.url).href;
+export const loadEngineWorklet = async (context, workletUrl = engineWorkletUrl) => {
+    await context.audioWorklet.addModule(workletUrl);
+};
+/**
+ * ProceduralEngineAudio — a Three.js-free engine sound core.
+ *
+ * Lifecycle:
+ *  1. Host must resume the AudioContext from a user gesture first:
+ *     await audioContext.resume();
+ *  2. Call initialize(context) to load the worklet and build the graph.
+ *  3. Call start() to power on the audio graph.
+ *  4. Call stop() when done (disconnects all nodes).
+ *  5. Call dispose() on teardown to drop references.
+ *
+ * All parameters use `setTargetAtTime` automation.
+ * For smooth updates, call setRpm/setThrottle once per frame with a reasonable
+ * time constant (e.g. 0.05s). Direct assignment still works but bypasses smoothing.
+ */
+class ProceduralEngineAudio {
+    _context = null;
+    _node = null;
+    _gainIntake = null;
+    _gainEngineBlock = null;
+    _gainOutlet = null;
+    _masterGain = null;
+    _started = false;
+    /** Load the worklet module and construct the AudioWorkletNode + gain graph.
+     * @param {AudioContext} context — must be resumed from a user gesture before this.
+     */
+    initialize(context, destination = context.destination) {
+        if (this._context)
+            return; // idempotent
+        this._context = context;
+        const workletPath = './worklet.js';
+        this._node = new AudioWorkletNode(context, workletPath, {
+            numberOfInputs: 0,
+            numberOfOutputs: 3,
+            processorOptions: {
+                cylinders: 4,
+                intakeWaveguideLength: 120,
+                exhaustWaveguideLength: 130,
+                extractorWaveguideLength: 100,
+                intakeOpenReflectionFactor: 0.01,
+                intakeClosedReflectionFactor: 0.95,
+                exhaustOpenReflectionFactor: 0.01,
+                exhaustClosedReflectionFactor: 0.90,
+                ignitionTime: 0.016,
+                straightPipeWaveguideLength: 128,
+                straightPipeReflectionFactor: 0.01,
+                mufflerElementsLength: [10, 15, 20, 25],
+                action: 0.12,
+                outletWaveguideLength: 5,
+                outletReflectionFactor: 0.01,
+            },
+        });
+        // Channel gains (intake, engine block vibrations, outlet)
+        this._gainIntake = context.createGain();
+        this._gainEngineBlock = context.createGain();
+        this._gainOutlet = context.createGain();
+        // Master gain — single output node
+        this._masterGain = context.createGain();
+        this._masterGain.gain.value = 1.0;
+        this._node.connect(this._gainIntake, 0);
+        this._node.connect(this._gainEngineBlock, 1);
+        this._node.connect(this._gainOutlet, 2);
+        this._gainIntake.connect(this._masterGain);
+        this._gainEngineBlock.connect(this._masterGain);
+        this._gainOutlet.connect(this._masterGain);
+        this._masterGain.connect(destination);
+        this._started = false;
+    }
+    /** Set RPM using automation.
+     * @param {number} target — RPM value (0–8000)
+     * @param {number} time — audio time
+     * @param {number} [timeConstant] — smoothing time in seconds (default 0.05)
+     */
+    setRpm(target, time, timeConstant) {
+        if (!this._node)
+            throw new Error('not initialized');
+        this._node.parameters.get('rpm')?.cancelScheduledValues(time);
+        this._node.parameters.get('rpm')?.setTargetAtTime(target, time, timeConstant ?? 0.05);
+    }
+    /** Set throttle using automation.
+     * @param {number} target — throttle (0–1)
+     * @param {number} time — audio time
+     * @param {number} [timeConstant] — smoothing time in seconds (default 0.02)
+     */
+    setThrottle(target, time, timeConstant) {
+        if (!this._node)
+            throw new Error('not initialized');
+        this._node.parameters.get('throttle')?.cancelScheduledValues(time);
+        this._node.parameters.get('throttle')?.setTargetAtTime(target, time, timeConstant ?? 0.02);
+    }
+    /** Set master gain (single output).
+     * @param {number} gain — linear gain value
+     * @param {number} time — audio time
+     * @param {number} [timeConstant] — smoothing time in seconds
+     */
+    setMasterGain(gain, time, timeConstant) {
+        if (!this._masterGain)
+            throw new Error('not initialized');
+        this._masterGain.gain.cancelScheduledValues(time);
+        this._masterGain.gain.setTargetAtTime(gain, time, timeConstant ?? 0.1);
+    }
+    /** Power on the audio graph. Idempotent (calling again does nothing). */
+    start() {
+        if (this._started)
+            return;
+        this._started = true;
+        this._node?.port?.start?.();
+        this._gainIntake?.start?.();
+        this._gainEngineBlock?.start?.();
+        this._gainOutlet?.start?.();
+        this._masterGain?.start?.();
+    }
+    /** Power off the audio graph. Disconnects all nodes and drops references. */
+    stop() {
+        if (!this._started)
+            return;
+        this._started = false;
+        this._masterGain?.disconnect();
+        this._gainIntake?.disconnect();
+        this._gainEngineBlock?.disconnect();
+        this._gainOutlet?.disconnect();
+        this._node?.disconnect();
+        this._node?.port?.stop?.();
+    }
+    /** Set channel gains and worklet parameters. */
+    setParameters(params) {
+        const time = this._context?.currentTime ?? 0;
+        if (params.intake !== undefined && this._gainIntake) {
+            this._gainIntake.gain.cancelScheduledValues(time);
+            this._gainIntake.gain.setTargetAtTime(params.intake, time, 0.1);
+        }
+        if (params.engineBlock !== undefined && this._gainEngineBlock) {
+            this._gainEngineBlock.gain.cancelScheduledValues(time);
+            this._gainEngineBlock.gain.setTargetAtTime(params.engineBlock, time, 0.1);
+        }
+        if (params.outlet !== undefined && this._gainOutlet) {
+            this._gainOutlet.gain.cancelScheduledValues(time);
+            this._gainOutlet.gain.setTargetAtTime(params.outlet, time, 0.1);
+        }
+        if (params.master !== undefined && this._masterGain) {
+            this._masterGain.gain.cancelScheduledValues(time);
+            this._masterGain.gain.setTargetAtTime(params.master, time, 0.1);
+        }
+        if (this._node) {
+            this._node.port.postMessage(params);
+        }
+    }
+    /** Dispose: fully clean up. Call on teardown. */
+    dispose() {
+        this.stop();
+        this._context = null;
+        this._node = null;
+        this._gainIntake = null;
+        this._gainEngineBlock = null;
+        this._gainOutlet = null;
+        this._masterGain = null;
+    }
+    get node() { return this._node; }
+    get gainIntake() { return this._gainIntake; }
+    get gainEngineBlock() { return this._gainEngineBlock; }
+    get gainOutlet() { return this._gainOutlet; }
+    get masterGain() { return this._masterGain; }
+    get started() { return this._started; }
+}
+/**
+ * SilentEngineAudio — no-op fallback used when the worklet fails to load.
+ * Implements the same public API so callers don't need to check for nulls.
+ */
+class SilentEngineAudio {
+    _context = null;
+    _started = false;
+    initialize(context) {
+        this._context = context;
+        this._started = false;
+    }
+    setRpm(_rpm, _time, _tc) { }
+    setThrottle(_throttle, _time, _tc) { }
+    setMasterGain(_gain, _time, _tc) { }
+    start() { if (!this._started) {
+        this._started = true;
+    } }
+    stop() { this._started = false; }
+    dispose() { this._started = false; this._context = null; }
+    get node() { return null; }
+    get gainIntake() { return null; }
+    get gainEngineBlock() { return null; }
+    get gainOutlet() { return null; }
+    get masterGain() { return null; }
+    get started() { return this._started; }
+}
+export { ProceduralEngineAudio, SilentEngineAudio };
+//# sourceMappingURL=procedural.js.map
