@@ -36,8 +36,7 @@ class ProceduralEngineAudio {
         if (this._context)
             return; // idempotent
         this._context = context;
-        const workletPath = './worklet.js';
-        this._node = new AudioWorkletNode(context, workletPath, {
+        this._node = new AudioWorkletNode(context, 'engine-sound-processor', {
             numberOfInputs: 0,
             numberOfOutputs: 3,
             processorOptions: {

@@ -25,10 +25,12 @@ class MockNode {
 }
 
 class MockAudioWorkletNode extends MockNode {
+    static lastName = null;
     constructor(context, name) {
         super();
         this.context = context;
         this.name = name;
+        MockAudioWorkletNode.lastName = name;
         this.parameters = new Map([
             ['rpm', new MockParam()],
             ['throttle', new MockParam()],
@@ -67,6 +69,7 @@ describe('browser runtime API', () => {
         const context = createContext();
         const engine = new ProceduralEngineAudio();
         engine.initialize(context);
+        assert.equal(MockAudioWorkletNode.lastName, 'engine-sound-processor');
         assert.deepEqual(engine.masterGain.connections, [context.destination]);
         engine.start();
         engine.dispose();
