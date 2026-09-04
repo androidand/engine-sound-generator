@@ -31,7 +31,7 @@
     "test": "npm run build && node --test test/engine_tests.js test/runtime_api_tests.js",
     "build": "tsc --project tsconfig.json && cp src/engine_sound_generator/engine_sound_generator_worklet.js dist/engine_sound_generator/",
     "build:watch": "tsc --project tsconfig.json --watch",
-    "prepack": "npm run build"
+    "prepublishOnly": "npm run build"
   },
   "keywords": [
     "web-audio",

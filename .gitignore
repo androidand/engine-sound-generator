@@ -1,4 +1,5 @@
 node_modules/
-dist/
+# Distribution files are committed so pinned Git dependencies are directly
+# consumable without running package build scripts during installation.
 *.log
 .DS_Store
