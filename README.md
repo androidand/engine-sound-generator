@@ -17,12 +17,13 @@ npm install engine-sound-generator
 ## Quick Start
 
 ```javascript
-import { ProceduralEngineAudio, SilentEngineAudio } from 'engine-sound-generator';
+import { ProceduralEngineAudio, SilentEngineAudio, loadEngineWorklet } from 'engine-sound-generator';
 
 // 1. Resume AudioContext from a user gesture
 await audioContext.resume();
 
-// 2. Initialize the engine
+// 2. Load the worklet once, then initialize the engine
+await loadEngineWorklet(audioContext);
 const engine = new ProceduralEngineAudio();
 engine.initialize(audioContext);
 engine.start();
@@ -61,6 +62,7 @@ source.update(dt);
 import { EngineAudioController, cityInline4, tinyInline2, muscleV8 } from 'engine-sound-generator';
 
 const drivetrain = new DrivetrainAudioModel({ idleRpm: 700, redline: 7200 });
+await loadEngineWorklet(audioContext);
 const controller = new EngineAudioController({ audioContext, drivetrain, preset: cityInline4 });
 
 // In your game loop:
