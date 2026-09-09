@@ -3,3 +3,5 @@ node_modules/
 # consumable without running package build scripts during installation.
 *.log
 .DS_Store
+logs/
+graphify-out/
