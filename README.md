@@ -14,25 +14,42 @@ npm install engine-sound-generator
 
 **Peer dependency:** `three` ≥ 0.158.0 (optional — required only for the Three.js adapter).
 
-## Quick Start
+## Vehicle sounds
+
+One interface for cars, race cars, trucks, motorcycles, propeller planes, helicopters, jets, airliners, speedboats, ships and spaceships. Everything is synthesised; there are no recordings.
 
 ```javascript
-import { ProceduralEngineAudio, SilentEngineAudio, loadEngineWorklet } from 'engine-sound-generator';
+import { createVehicleSound } from 'engine-sound-generator/vehicle';
 
-// 1. Resume AudioContext from a user gesture
-await audioContext.resume();
+// In a click handler: browsers only allow sound after a gesture.
+const context = new AudioContext();
+const sound = await createVehicleSound({ context, settings: 'helicopter', volume: 0.5 });
 
-// 2. Load the worklet once, then initialize the engine
+// In the game loop. Send what the vehicle has; the audio thread smooths it.
+sound.update({ throttle: 0.8, speed: 20, airborne: 1, climb: 0.3 });
+
+// Per-vehicle settings are plain JSON and can change while playing.
+sound.setSettings({ version: 1, preset: 'v8', overrides: { size: 1.2, turbo: 1 } });
+
+sound.dispose();
+```
+
+`createVehicleSound` never rejects: without Web Audio it returns a silent stand-in (`available` is false). See [docs/vehicle-sounds.md](docs/vehicle-sounds.md) for controls, presets, settings and measurements, and run the listening bench with `npm run demo`.
+
+## Original engine
+
+The first engine model, kept for existing users. It costs 6 to 20 times more than a vehicle sound.
+
+```javascript
+import { ProceduralEngineAudio, loadEngineWorklet } from 'engine-sound-generator';
+
+await audioContext.resume(); // from a user gesture
 await loadEngineWorklet(audioContext);
 const engine = new ProceduralEngineAudio();
 engine.initialize(audioContext);
 engine.start();
-
-// 3. Drive the engine
 engine.setRpm(3000, audioContext.currentTime, 0.05);
 engine.setThrottle(0.5, audioContext.currentTime, 0.02);
-
-// 4. Clean up when done
 engine.dispose();
 ```
 
@@ -83,21 +100,11 @@ engine.start(); // safe even if worklet failed to load
 
 ## Demo
 
-Open `src/engine_sound_generator/demo.htm` in a browser to hear the engine sounds interactively. Features:
-
-- Three engine presets (Inline-2, Inline-4, V8)
-- RPM and throttle controls
-- Scripted drive profiles (idle, city driving, full-throttle sweep, gear shifts)
-- Per-channel gain controls (intake, engine block, outlet)
-- Live level meters and waveform display
-
-> **Note:** Must be served via HTTP (not `file://`) due to AudioWorklet restrictions.
-
 ```bash
-npx serve src/engine_sound_generator
-# or
-npx http-server src/engine_sound_generator
+npm run demo   # http://localhost:8787, needs a built dist/ (committed)
 ```
+
+Pick any vehicle, hold the pedal or the space bar, or play a scripted drive or fly-by. Sliders change the vehicle's own settings and the page shows the resulting JSON. `simulator.htm` in the same folder plays the original engine.
 
 ## Package Structure
 
@@ -121,15 +128,18 @@ engine-sound-generator/
 | Subpath | Description |
 |---------|-------------|
 | `engine-sound-generator` | Core + DSP (no Three.js needed) |
+| `engine-sound-generator/vehicle` | Vehicle sounds |
+| `engine-sound-generator/vehicle-settings` | Presets, limits and the settings parser, without any audio |
 | `engine-sound-generator/three` | Three.js adapter |
 | `engine-sound-generator/drivetrain` | Drivetrain model + presets |
-| `engine-sound-generator/worklet` | AudioWorklet module URL |
+| `engine-sound-generator/worklet` | AudioWorklet module with both processors, one file without imports |
 
 ## Building
 
 ```bash
-npm run build    # TypeScript compile + copy worklet
-npm test         # Run unit + regression tests
+npm run build    # TypeScript compile + worklet bundle
+npm test         # Build, then all tests (offline rendering, no browser)
+npm run measure  # Spectrum tables per preset
 ```
 
 ## Attribution

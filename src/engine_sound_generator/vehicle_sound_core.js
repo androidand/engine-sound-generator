@@ -111,8 +111,10 @@ class Powertrain {
       if (c.rpm >= 0) {
          target = Math.min(c.rpm, p.redlineRpm * 1.1);
          tau = 0.03;
-         if (c.gear !== this.lastGear && this.lastGear !== 0 && c.gear !== 0) this.shiftLeft = p.shiftTime;
-         if (c.gear > 0) this.gear = c.gear - 1;
+         if (c.gear > 0) {
+            if (this.lastGear > 0 && c.gear !== this.lastGear) this.shiftLeft = p.shiftTime;
+            this.gear = c.gear - 1;
+         }
       } else if (p.kind === 'geared') {
          target = this.geared(thr, dt, span);
          tau = this.shiftLeft > 0 ? 0.05 : target > this.rpm ? p.spoolUp : p.spoolDown;
@@ -642,6 +644,7 @@ class VehicleSoundEngine {
       this.sr = options.sampleRate;
       this.voice = new VehicleVoice(params, options);
       this.old = null;
+      this.pending = null;
       this.fade = 0;
       this.gain = 0;
       this.stopping = false;
@@ -651,7 +654,9 @@ class VehicleSoundEngine {
       this.scratch = new Float32Array(CHUNK);
    }
 
+   /** Crossfades to new parameters. During a crossfade only the latest request is kept for afterwards. */
    setParams(params) {
+      if (this.old) { this.pending = params; return; }
       const next = new VehicleVoice(params, { ...this.options, seed: (this.options.seed ?? 1) + 1 });
       const from = this.voice.train, to = next.train;
       // Keep the driving state; an engine with another rpm range starts at the same relative rpm.
@@ -659,7 +664,8 @@ class VehicleSoundEngine {
       to.rpm = to.p.idleRpm + frac * (to.p.redlineRpm - to.p.idleRpm);
       to.gear = Math.min(from.gear, to.tops.length - 1);
       for (const key of ['throttle', 'slowThrottle', 'speed', 'airborne', 'climb', 'load', 'brake', 'bend', 'lastGear']) to[key] = from[key];
-      this.old = this.voice;
+      // Nothing to fade from while silent: a reused traffic voice must not start as the previous vehicle.
+      this.old = this.gain === 0 ? null : this.voice;
       this.voice = next;
       this.fade = 0;
    }
@@ -680,6 +686,8 @@ class VehicleSoundEngine {
       if (goal === 0 && this.gain < 1e-4) {
          out.fill(0);
          this.gain = 0;
+         this.old = null;
+         if (this.pending) { const params = this.pending; this.pending = null; this.setParams(params); }
          this.done = this.stopping;
          return !this.done;
       }
@@ -694,7 +702,10 @@ class VehicleSoundEngine {
                this.fade = Math.min(1, this.fade + step);
                out[at + i] = mix(this.scratch[i], out[at + i], ramp(this.fade, 0, 1));
             }
-            if (this.fade >= 1) this.old = null;
+            if (this.fade >= 1) {
+               this.old = null;
+               if (this.pending) { const params = this.pending; this.pending = null; this.setParams(params); }
+            }
          }
          let sum = 0;
          for (let i = 0; i < n; i++) {
@@ -712,7 +723,8 @@ class VehicleSoundEngine {
       this.faults++;
       this.gain = 0;
       this.old = null;
-      this.voice = new VehicleVoice(this.voice.params, this.options);
+      this.voice = new VehicleVoice(this.pending ?? this.voice.params, this.options);
+      this.pending = null;
    }
 }
 

@@ -107,6 +107,26 @@ describe('every vehicle sound', () => {
       }
    });
 
+   it('do not click while a settings slider is dragged, and end on the last value', () => {
+      const at = (size) => ({ version: 1, preset: 'v8', overrides: { size, roughness: 0, pops: 0 } });
+      const c = { throttle: 0.8, rpm: 3000 }, normal = Math.max(...[1, 1.5].map((size) => jump(render(at(size), c, { seconds: 1, skip: 1 }).x)));
+      let n = 0;
+      const { x, engine } = render(at(1), c, { seconds: 1.5, skip: 1, onBlock: (e, t) => { if (t > 0 && t < 0.8 && n++ % 6 === 0) e.setParams(resolveVehicleSound(at(1 + 0.5 * Math.min(1, t / 0.78)))); } });
+      assert.ok(jump(x) < 1.3 * normal, `${jump(x)} against ${normal}`);
+      assert.ok(Math.abs(engine.voice.params.combustion.pipeHz - resolveVehicleSound(at(1.5)).combustion.pipeHz) < 0.1);
+   });
+
+   it('switch vehicle at once while muted', () => {
+      const engine = new VehicleSoundEngine(params('truck'), { sampleRate: SR }), out = new Float32Array(128);
+      for (let i = 0; i < 50; i++) engine.process(out, { gain: 1 });
+      engine.setParams(params('v8'));
+      engine.setParams(params('jet')); // arrives during the crossfade
+      for (let i = 0; i < 100; i++) engine.process(out, { gain: 0 });
+      assert.deepEqual([engine.voice.params.preset, engine.old, engine.pending], ['jet', null, null]);
+      engine.setParams(params('ship'));
+      assert.deepEqual([engine.voice.params.preset, engine.old], ['ship', null]);
+   });
+
    it('cost nothing while muted', () => {
       const engine = new VehicleSoundEngine(params('v8'), { sampleRate: SR });
       engine.process(new Float32Array(128), { gain: 0 });
