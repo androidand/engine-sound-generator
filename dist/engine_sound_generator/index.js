@@ -15,6 +15,8 @@
 export { ProceduralEngineAudio, SilentEngineAudio, engineWorkletUrl, loadEngineWorklet, } from './procedural.js';
 export { ThreeEngineAudioSource } from './three_adapter.js';
 export { DrivetrainAudioModel, EngineAudioController, cityInline4, tinyInline2, muscleV8, } from './drivetrain.js';
+export { VehicleSound, SilentVehicleSound, createVehicleSound } from './vehicle_sound.js';
+export { DEFAULT_PRESET, OVERRIDE_LIMITS, SETTINGS_VERSION, VEHICLE_SOUND_PRESETS, parseVehicleSoundSettings, resolveVehicleSound, } from './vehicle_settings.js';
 export { LowpassFilter, Cylinder, Muffler, DelayLine, Waveguide, } from './dsp.js';
 /**
  * The worklet processor itself is a standalone JS file — it can't be

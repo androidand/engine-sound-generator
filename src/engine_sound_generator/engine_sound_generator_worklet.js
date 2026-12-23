@@ -53,7 +53,7 @@ class Cylinder {
       this.cylinderWaveguide.reflectionFactorRight = this.exhaustOpenReflectionFactor * ev + this.exhaustClosedReflectionFactor * (1.0 - ev);
    }
 
-   update(intakeNoise, straightPipeOutputLeft, x) {
+   update(intakeNoise, straightPipeOutputLeft, x, load) {
       this.exhaustValve = this._exhaustValve(x);
       this.intakeValve = this._intakeValve(x);
       this.pistonMotion = this._pistonMotion(x);
@@ -61,7 +61,7 @@ class Cylinder {
       this.updateWaveguidesReflectionValues();
 
       intakeNoise = intakeNoise * this.intakeValve;
-      const currentCylinderAmplitude = this.pistonMotion * 1.5 + this.fuelIgnition * 5.0;
+      const currentCylinderAmplitude = this.pistonMotion * 1.5 + this.fuelIgnition * 5.0 * load;
 
       this.currentCylinderAmplitude = currentCylinderAmplitude;
       this.exhaustOutputLeft = this.exhaustWaveguide.outputLeft;
@@ -156,6 +156,8 @@ class Waveguide {
 
 // ── AudioWorklet Processor ────────────────────────────────────────
 
+const GAIN_KEYS = ['intake', 'engineBlock', 'outlet', 'master'];
+
 class EngineSoundGenerator extends AudioWorkletProcessor {
    constructor(options) {
       super();
@@ -186,11 +188,28 @@ class EngineSoundGenerator extends AudioWorkletProcessor {
          outletWaveguideLength: opts.outletWaveguideLength,
          outletReflectionFactor: opts.outletReflectionFactor,
       });
+      this.throttle = 0.0;
       this.port.onmessage = (e) => { this.updateParameters(e.data); };
    }
 
-   updateParameters(opts) {
+   /** Partial updates keep the other values. Messages with only gains do not touch the engine. */
+   updateParameters(changes) {
+      const opts = { ...this.opts };
+      let changed = !this.opts;
+      for (const key in changes) {
+         if (changes[key] === undefined || GAIN_KEYS.includes(key)) continue;
+         // Presets say `cylinders`; the processor used to read only `cylinderCount`.
+         opts[key === 'cylinders' ? 'cylinderCount' : key] = changes[key];
+         changed = true;
+      }
+      if (!changed) return;
+      this.opts = opts;
       const cylinderCount = opts.cylinderCount || 4;
+      this.level = Math.sqrt(4 / cylinderCount);
+      // The wave coming back up the shared pipe splits between the branches. Feeding
+      // all of it into each one makes the loop gain grow with the cylinder count,
+      // and from about ten cylinders the output explodes.
+      this.returnShare = Math.min(1, 4 / cylinderCount);
       this.cylinders = [];
       this.cylindersCountInverse = 1.0 / cylinderCount;
       for (let i = 0; i < cylinderCount; i++) {
@@ -233,10 +252,12 @@ class EngineSoundGenerator extends AudioWorkletProcessor {
       this.sound[index] = 0.0;
       let intakeNoise = this.intakeNoiseLowPassFilter.getFilteredValue(2.0 * Math.random() - 1.0);
       if (this.rpm < 25.0) intakeNoise = 0;
-      const crankshaftValue = this.crankshaftLowPassFilter.getFilteredValue(0.25 * Math.random());
+      // Zero mean: an offset here would move every cylinder away from its firing angle.
+      const crankshaftValue = this.crankshaftLowPassFilter.getFilteredValue(0.25 * (Math.random() - 0.5));
+      const load = 0.3 + 0.7 * this.throttle;
       for (let i = 0; i < this.cylinders.length; i++) {
-         const x = this.currentRevolution + i * (this.cylindersCountInverse + crankshaftValue);
-         this.cylinders[i].update(intakeNoise, this.straightPipe.outputLeft, x % 1);
+         const x = this.currentRevolution + i * this.cylindersCountInverse + crankshaftValue + 1;
+         this.cylinders[i].update(intakeNoise * load, this.straightPipe.outputLeft * this.returnShare, x % 1, load);
          this.sound[index] += this.cylinders[i].cylinderWaveguide.outputLeft;
       }
       this.currentRevolution += this.secondsPerSample * this.rpm / 120.0;
@@ -252,8 +273,11 @@ class EngineSoundGenerator extends AudioWorkletProcessor {
          straightPipeInput += this.cylinders[i].extractorWaveguide.outputRight;
       }
       this.straightPipe.add(straightPipeInput, this.muffler.outputLeft);
+      const level = this.level * (0.45 + 0.55 * this.throttle);
+      this.sound[index] *= level;
+      this.intakeSound[index] *= level;
       this.outlet.add(this.muffler.outputRight, 0.0);
-      this.outletSound[index] = this.outlet.outputRight;
+      this.outletSound[index] = this.outlet.outputRight * level;
       this.muffler.update(this.straightPipe.outputRight, this.outlet.outputLeft);
    }
 

@@ -9,9 +9,9 @@ import { ProceduralEngineAudio } from './procedural.js';
  *   { rpm, gear }
  *
  * The model computes wheel RPM from speed, then derives engine RPM using
- * the selected gear's ratio and the final drive. Gear selection uses
- * threshold-based up/down shifts with hysteresis to prevent oscillation
- * near shift points. RPM is blended across a shift to keep the sound smooth.
+ * the selected gear's ratio and the final drive. Shift points follow engine
+ * speed and throttle, with hysteresis to prevent oscillation. RPM is blended
+ * across a shift to keep the sound smooth.
  *
  * Special states:
  *   - braking: throttle is cut to zero (engine braking)
@@ -25,11 +25,6 @@ declare class DrivetrainAudioModel {
     private _shiftTime;
     private _gearRatios;
     private _wheelRadius;
-    private _shiftUpThreshold;
-    private _shiftDownThreshold;
-    private _shiftHysteresis;
-    private _shiftRpmFloor;
-    private _shiftRpmCeil;
     private _currentGear;
     private _rpmTarget;
     constructor(options?: {
@@ -39,6 +34,7 @@ declare class DrivetrainAudioModel {
         shiftTime?: number;
         gearRatios?: number[];
         wheelRadius?: number;
+        /** The five below are accepted for compatibility; shifts now follow engine speed. */
         shiftUpThreshold?: number;
         shiftDownThreshold?: number;
         shiftHysteresis?: number;
