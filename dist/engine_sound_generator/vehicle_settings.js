@@ -95,17 +95,17 @@ const PRESETS = definePresets({
     // --- Trucks and motorcycles --------------------------------------------
     truck: {
         // Two exhaust manifolds of three cylinders each: they beat at half the firing rate, an octave down.
-        label: 'Diesel truck', family: 'truck', level: 0.25, cylinders: 6, layout: 'v',
-        powertrain: { kind: 'geared', idleRpm: 540, redlineRpm: 1900, topSpeed: 30, gears: 8, shiftTime: 0.38, spoolUp: 0.22, spoolDown: 0.3 },
-        combustion: { pipeHz: 31, pulseMs: 1.2, bankPitch: 1.16, bankGain: 0.4, dark: 380, bright: 2700, formantHz: 118, formant: 1.05, rasp: 1.1, drive: 3, idle: 0.5, bass: 2.3, bassHz: 70, clatter: 0.35, clatterHz: 620, intake: 0.8, intakeHz: 330, unevenness: 0.14, roughness: 0.03, limiter: false },
-        turbo: { amount: 1.8, hz: 2900, lag: 0.7, blowOff: 0.5 },
-        air: { wind: 0.12, tyres: 0.35, dullHz: 380, airBrakes: 1.6, reverseBeep: true },
-        skid: { amount: 1.6 },
+        label: 'Diesel truck', family: 'truck', level: 0.32, cylinders: 6, layout: 'v',
+        powertrain: { kind: 'geared', idleRpm: 420, redlineRpm: 1350, topSpeed: 30, gears: 8, shiftTime: 0.38, spoolUp: 0.22, spoolDown: 0.3 },
+        combustion: { pipeHz: 25, pulseMs: 1.2, bankPitch: 1.16, bankGain: 0.4, dark: 320, bright: 1900, formantHz: 88, formant: 0.8, rasp: 1.1, drive: 3, idle: 0.5, bass: 3.4, bassHz: 62, clatter: 0.35, clatterHz: 500, intake: 0.8, intakeHz: 250, unevenness: 0.14, roughness: 0.03, limiter: false },
+        turbo: { amount: 1.4, hz: 2900, lag: 0.7, blowOff: 0.5 },
+        air: { wind: 0.09, tyres: 0.27, dullHz: 380, airBrakes: 1.25, reverseBeep: true },
+        skid: { amount: 1.25 },
     },
     bus: {
         label: 'City bus', family: 'truck', level: 0.21, cylinders: 6, layout: 'inline',
-        powertrain: { kind: 'geared', idleRpm: 620, redlineRpm: 2500, topSpeed: 24, gears: 4, shiftTime: 0.5, spoolUp: 0.3, spoolDown: 0.4 },
-        combustion: { pipeHz: 40, pipeFeedback: 0.3, pulseMs: 1.3, dark: 340, bright: 2200, formantHz: 165, formant: 1.2, rasp: 0.8, drive: 2.4, idle: 0.55, bass: 0.7, bassHz: 85, clatter: 0.25, clatterHz: 800, intake: 0.7, intakeHz: 380, unevenness: 0.05, limiter: false },
+        powertrain: { kind: 'geared', idleRpm: 520, redlineRpm: 1900, topSpeed: 24, gears: 4, shiftTime: 0.5, spoolUp: 0.3, spoolDown: 0.4 },
+        combustion: { pipeHz: 33, pipeFeedback: 0.3, pulseMs: 1.3, dark: 340, bright: 2200, formantHz: 130, formant: 1.2, rasp: 0.8, drive: 2.4, idle: 0.55, bass: 1.4, bassHz: 75, clatter: 0.25, clatterHz: 800, intake: 0.7, intakeHz: 380, unevenness: 0.05, limiter: false },
         turbo: { amount: 1.18, hz: 3400, lag: 0.55, blowOff: 0.25 },
         tones: { list: [{ order: 520, gain: 0.1, load: 0.5, bySpeed: true, steady: 0.3 }, { order: 1040, gain: 0.045, load: 0.5, bySpeed: true, steady: 0.3 }] },
         air: { wind: 0.12, tyres: 0.35, dullHz: 480, airBrakes: 1.75, reverseBeep: true },

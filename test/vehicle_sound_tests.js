@@ -83,6 +83,7 @@ describe('every vehicle sound', () => {
    it('give a truck deep bass and growl, without hiss', () => {
       for (const share of [0.45, 0.72]) {
          const s = spectrum(render({ version: 1, preset: 'truck', overrides: { turbo: 0 } }, drive('truck', 1, share), { seconds: 2, skip: 3 }).x);
+         assert.ok(10 * Math.log10(bandPower(s, 20, 60) / bandPower(s, 20, 20000)) > -9, 'nothing below 60 Hz');
          const all = bandPower(s, 20, 20000), part = (lo, hi) => 10 * Math.log10(bandPower(s, lo, hi) / all);
          assert.ok(part(20, 120) > -6, `bass ${part(20, 120).toFixed(1)} dB`);
          assert.ok(part(250, 1000) > -11, `growl ${part(250, 1000).toFixed(1)} dB`);
@@ -157,7 +158,8 @@ describe('combustion engines', () => {
    });
 
    it('beat at half the firing rate in a truck, whose manifolds take three cylinders each', () => {
-      const rpm = params('truck').powertrain.redlineRpm * 0.6;
+      // As it cruises: at lower revs half the firing rate is too low to hear.
+      const rpm = params('truck').powertrain.redlineRpm * 0.85;
       const s = orderShares(spectrum(render(steady('truck'), { throttle: 1, rpm }, { seconds: 2, skip: 1 }).x), rpm, 12);
       const between = s[1.5] + s[4.5] + s[7.5] + s[10.5], firing = s[3] + s[6] + s[9] + s[12];
       assert.ok(between > 0.2, `half rate holds ${(between * 100).toFixed(0)}%`);
