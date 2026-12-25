@@ -632,12 +632,17 @@ class Combustion {
    }
 }
 
-/** Turbocharger: a whistle that follows boost, and a blow-off when the throttle shuts. */
+/**
+ * Turbocharger: a breathy whistle while the boost builds, and a blow-off when the
+ * throttle shuts. At steady boost only a trace is left: a tone that holds its
+ * pitch for as long as the pedal is down sounds like a dentist's drill.
+ */
 class Turbo {
    constructor(p, sampleRate) {
       this.p = p; this.sr = sampleRate;
-      this.boost = 0; this.phase = 0; this.puff = 0; this.gain = 0; this.puffGain = 0; this.armed = false;
+      this.boost = 0; this.settled = 0; this.phase = 0; this.puff = 0; this.gain = 0; this.puffGain = 0; this.armed = false;
       this.filter = new Filter(sampleRate, 2500, 1.2);
+      this.breath = new Filter(sampleRate, 2500, 5);
    }
    add(out, n, c, noise) {
       const p = this.p, dt = n / this.sr;
@@ -646,36 +651,45 @@ class Turbo {
       if (this.boost > 0.45 && c.load > 0.5) this.armed = true;
       if (this.armed && c.load < 0.2) { this.armed = false; this.puff = this.boost; }
       this.puff *= Math.exp(-dt / 0.13);
-      const gain = p.amount * 0.16 * this.boost * this.boost, puffGain = p.amount * p.blowOff * 0.7 * this.puff;
-      const inc = p.hz * (0.35 + 0.65 * this.boost) * c.bend1 / this.sr;
+      this.settled += (this.boost - this.settled) * approach(0.7, dt);
+      const building = ramp(this.boost - this.settled, 0.02, 0.3);
+      const gain = p.amount * 0.2 * this.boost * mix(0.04, 1, building), puffGain = p.amount * p.blowOff * 0.7 * this.puff;
+      const hz = p.hz * (0.35 + 0.65 * this.boost) * c.bend1, inc = hz / this.sr;
+      this.breath.set(hz, 5);
       this.filter.set(1400 + 2600 * this.puff, 1.2);
       for (let i = 0; i < n; i++) {
          const t = i / n;
          this.phase += inc;
          if (this.phase >= 1) this.phase -= 1;
-         out[i] += mix(this.gain, gain, t) * (sine(this.phase) + 0.35 * noise[i])
+         out[i] += mix(this.gain, gain, t) * (0.22 * sine(this.phase) + 1.6 * this.breath.run(noise[i]))
             + mix(this.puffGain, puffGain, t) * this.filter.run(noise[i]);
       }
       this.gain = gain; this.puffGain = puffGain;
    }
 }
 
-/** Pure tones tied to shaft speed or road speed: electric motors and gear whine. */
+/**
+ * Pure tones tied to shaft speed or road speed: electric motors and gear whine.
+ * A tone with `steady` below 1 fades to that share once the speed settles.
+ */
 class Tones {
    constructor(p, sampleRate, random, lite) {
       this.p = p; this.sr = sampleRate;
       this.list = lite ? p.list.slice(0, 2) : p.list;
       this.phases = this.list.map((_, i) => i * 0.17);
       this.gains = this.list.map(() => 0);
+      this.settled = 0;
    }
    add(out, n, c) {
       const { list, phases, gains, sr } = this;
+      this.settled += (c.speedFrac - this.settled) * approach(0.8, n / sr);
+      const changing = ramp(Math.abs(c.speedFrac - this.settled), 0.01, 0.12);
       for (let k = 0; k < list.length; k++) {
          const tone = list[k];
          const f = (rpm, bend) => (tone.bySpeed ? tone.order * c.speedFrac : tone.order * rpm / 60) * bend * this.p.pitch;
          const f0 = f(c.rpm0, c.bend0), f1 = f(c.rpm1, c.bend1);
          const moving = ramp(tone.bySpeed ? c.speedFrac : c.rpm1 / this.p.fullRpm, 0.005, 0.12);
-         const gain = this.p.amount * tone.gain * mix(1 - tone.load, 1, c.load) * moving * (1 - ramp(f1, 7000, 12000));
+         const gain = this.p.amount * tone.gain * mix(1 - tone.load, 1, c.load) * mix(tone.steady ?? 1, 1, changing) * moving * (1 - ramp(f1, 7000, 12000));
          let phase = phases[k], g = gains[k], inc = f0 / sr;
          const dInc = (f1 - f0) / sr / n, dg = (gain - g) / n;
          for (let i = 0; i < n; i++) {

@@ -29,9 +29,9 @@ const PRESETS = definePresets({
         air: { wind: 0.25, tyres: 0.22 },
     },
     hotHatch: {
-        label: 'Turbo inline-4', family: 'car', level: 0.24, cylinders: 4, layout: 'inline',
+        label: 'Turbo inline-4', family: 'car', level: 0.2, cylinders: 4, layout: 'inline',
         powertrain: { kind: 'geared', idleRpm: 900, redlineRpm: 7000, topSpeed: 62, gears: 6, shiftTime: 0.13 },
-        combustion: { pipeHz: 62, pulseMs: 0.7, bright: 3770, formantHz: 230, rasp: 0.8, pops: 0.7, drive: 1.1 },
+        combustion: { pipeHz: 46, pulseMs: 1, dark: 480, bright: 3300, formantHz: 155, formant: 0.95, rasp: 1.1, pops: 1.1, drive: 1.6, intake: 0.9, intakeHz: 820, unevenness: 0.08 },
         turbo: { amount: 1 },
         air: { wind: 0.25, tyres: 0.22 },
     },
@@ -69,13 +69,13 @@ const PRESETS = definePresets({
         label: 'Diesel car', family: 'car', level: 0.40, cylinders: 4, layout: 'inline',
         powertrain: { kind: 'geared', idleRpm: 780, redlineRpm: 4600, topSpeed: 50, gears: 6, shiftTime: 0.24 },
         combustion: { pipeHz: 50, pulseMs: 1.2, dark: 340, bright: 1560, formantHz: 180, clatter: 0.42, clatterHz: 1650, intake: 0.2, limiter: false, unevenness: 0.09 },
-        turbo: { amount: 0.55, hz: 6200, blowOff: 0.2 },
+        turbo: { amount: 0.55, hz: 3600, blowOff: 0.2 },
         air: { wind: 0.25, tyres: 0.24 },
     },
     electric: {
-        label: 'Electric car', family: 'car', level: 0.35,
+        label: 'Electric car', family: 'car', level: 0.42,
         powertrain: { kind: 'direct', idleRpm: 0, redlineRpm: 14000, topSpeed: 60 },
-        tones: { list: [{ order: 8, gain: 0.3, load: 0.7 }, { order: 2, gain: 0.32, load: 0.5 }, { order: 12, gain: 0.13, load: 0.85 }, { order: 24, gain: 0.08, load: 0.6 }, { order: 1340, gain: 0.08, load: 0.2, bySpeed: true }] },
+        tones: { list: [{ order: 8, gain: 0.1, load: 0.8 }, { order: 2, gain: 0.4, load: 0.5 }, { order: 12, gain: 0.04, load: 0.85 }, { order: 24, gain: 0.02, load: 0.6 }, { order: 1340, gain: 0.06, load: 0.2, bySpeed: true, steady: 0.4 }] },
         air: { wind: 0.4, tyres: 0.4 },
     },
     // --- Racing -----------------------------------------------------------
@@ -83,7 +83,7 @@ const PRESETS = definePresets({
         label: 'Race car', family: 'racing', level: 0.14, cylinders: 10, layout: 'v',
         powertrain: { kind: 'geared', idleRpm: 2800, redlineRpm: 15500, topSpeed: 90, gears: 7, shiftTime: 0.05, spoolUp: 0.045, spoolDown: 0.08 },
         combustion: { pipeHz: 130, pulseMs: 0.32, dark: 1440, bright: 8450, formantHz: 1150, formant: 0.8, rasp: 0.8, drive: 1.5, bankGain: 0.92, bankPitch: 1.02, pops: 1.2, intakeHz: 950, intake: 0.7, roughness: 0.03 },
-        tones: { list: [{ order: 2300, gain: 0.13, load: 0.4, bySpeed: true }, { order: 3450, gain: 0.05, load: 0.4, bySpeed: true }] },
+        tones: { list: [{ order: 2300, gain: 0.1, load: 0.4, bySpeed: true, steady: 0.12 }, { order: 3450, gain: 0.04, load: 0.4, bySpeed: true, steady: 0.12 }] },
         air: { wind: 0.35, tyres: 0.25 },
     },
     stockCar: {
@@ -94,18 +94,18 @@ const PRESETS = definePresets({
     },
     // --- Trucks and motorcycles --------------------------------------------
     truck: {
-        label: 'Diesel truck', family: 'truck', level: 0.37, cylinders: 6, layout: 'inline',
+        label: 'Diesel truck', family: 'truck', level: 0.41, cylinders: 6, layout: 'inline',
         powertrain: { kind: 'geared', idleRpm: 560, redlineRpm: 2300, topSpeed: 30, gears: 8, shiftTime: 0.38, spoolUp: 0.22, spoolDown: 0.3 },
         combustion: { pipeHz: 27, pulseMs: 2.4, dark: 240, bright: 900, formantHz: 88, formant: 0.9, clatter: 0.36, clatterHz: 1050, intake: 0.25, intakeHz: 190, drive: 1.1, unevenness: 0.08, limiter: false },
-        turbo: { amount: 1.1, hz: 5200, lag: 0.7, blowOff: 0.5 },
+        turbo: { amount: 1.1, hz: 2900, lag: 0.7, blowOff: 0.5 },
         air: { wind: 0.2, tyres: 0.45, airBrakes: 1, reverseBeep: true },
     },
     bus: {
         label: 'City bus', family: 'truck', level: 0.31, cylinders: 6, layout: 'inline',
         powertrain: { kind: 'geared', idleRpm: 620, redlineRpm: 2500, topSpeed: 24, gears: 4, shiftTime: 0.5, spoolUp: 0.3, spoolDown: 0.4 },
         combustion: { pipeHz: 36, pulseMs: 2, dark: 300, bright: 1150, formantHz: 125, formant: 1, clatter: 0.2, clatterHz: 1350, intake: 0.35, intakeHz: 260, unevenness: 0.05, limiter: false },
-        turbo: { amount: 0.8, hz: 6800, lag: 0.55, blowOff: 0.25 },
-        tones: { list: [{ order: 520, gain: 0.07, load: 0.5, bySpeed: true }, { order: 1040, gain: 0.03, load: 0.5, bySpeed: true }] },
+        turbo: { amount: 0.8, hz: 3400, lag: 0.55, blowOff: 0.25 },
+        tones: { list: [{ order: 520, gain: 0.07, load: 0.5, bySpeed: true, steady: 0.3 }, { order: 1040, gain: 0.03, load: 0.5, bySpeed: true, steady: 0.3 }] },
         air: { wind: 0.2, tyres: 0.4, airBrakes: 1.2, reverseBeep: true },
     },
     tractor: {
@@ -120,8 +120,8 @@ const PRESETS = definePresets({
         label: 'Diesel locomotive', family: 'train', level: 0.29, cylinders: 12, layout: 'v',
         powertrain: { kind: 'spool', idleRpm: 300, redlineRpm: 1000, topSpeed: 35, spoolUp: 1.3, spoolDown: 1.6 },
         combustion: { pipeHz: 30, pulseMs: 3, dark: 230, bright: 720, formantHz: 72, formant: 1.1, rasp: 0.6, clatter: 0.14, clatterHz: 800, intake: 0.2, intakeHz: 170, drive: 1.2, unevenness: 0.12, bankPitch: 1.15, limiter: false },
-        turbo: { amount: 0.9, hz: 4300, lag: 1.1, blowOff: 0 },
-        tones: { list: [{ order: 700, gain: 0.08, load: 0.7, bySpeed: true }] },
+        turbo: { amount: 0.9, hz: 2400, lag: 1.1, blowOff: 0 },
+        tones: { list: [{ order: 700, gain: 0.08, load: 0.7, bySpeed: true, steady: 0.3 }] },
         air: { wind: 0.3, tyres: 0.6, airBrakes: 1 },
         skid: { amount: 0.5, hz: 1900 },
     },
@@ -312,7 +312,7 @@ export const resolveVehicleSound = (input) => {
             params.combustion.pops = o.pops * 0.7;
         const turbo = o.turbo ?? base.turbo?.amount ?? 0;
         if (turbo > 0)
-            params.turbo = { hz: 7200, lag: 0.35, blowOff: 1, ...base.turbo, amount: turbo };
+            params.turbo = { hz: 4200, lag: 0.35, blowOff: 1, ...base.turbo, amount: turbo };
     }
     const whine = (base.tones?.amount ?? 1) * (o.whine ?? 1);
     if (base.tones && whine > 0)

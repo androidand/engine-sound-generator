@@ -14,7 +14,7 @@ export type VehicleSoundOverrides = {
     /** Plain pitch multiplier. */
     pitch?: number;
     gain?: number;
-    /** Scales: 0 turns the part off, 1 is the preset's own amount (turbo: 1 is a clear whistle). */
+    /** Scales: 0 turns the part off, 1 is the preset's own amount (turbo: 1 is clearly heard while the boost builds). */
     turbo?: number;
     brightness?: number;
     roughness?: number;
@@ -47,11 +47,13 @@ export declare const OVERRIDE_LIMITS: {
     readonly whine: readonly [0, 3];
     readonly blades: readonly [2, 8];
 };
+/** `steady`: the share left once the speed no longer changes, so that a whine does not drone on. */
 type Tone = {
     order: number;
     gain: number;
     load: number;
     bySpeed?: boolean;
+    steady?: number;
 };
 /** Synthesis parameters as the audio thread takes them. */
 export type VehicleSoundParams = {

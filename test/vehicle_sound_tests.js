@@ -286,11 +286,24 @@ describe('details', () => {
       assert.ok(high(1.03) > 5 * high(0.7));
    });
 
-   it('whistle with a turbo and blow off when the throttle shuts', () => {
-      const run = (turbo) => render({ version: 1, preset: 'inline4', overrides: { turbo, pops: 0 } }, (t) => ({ throttle: t < 1 ? 1 : 0, rpm: 5000 }), { seconds: 2, skip: 3 }).x;
+   it('whistle while a turbo builds boost, and blow off when the throttle shuts', () => {
+      const run = (turbo) => render({ version: 1, preset: 'inline4', overrides: { turbo, pops: 0 } }, (t) => ({ throttle: t > 0 && t < 3 ? 1 : 0, rpm: 5000 }), { seconds: 4, skip: 2 }).x;
       const treble = (x, from) => bandPower(powerSpectrum(x.subarray(from * SR, from * SR + 9000), SR, 8192), 2000, 9000);
-      assert.ok(treble(run(1), 0.5) > 2 * treble(run(0), 0.5));
-      assert.ok(treble(run(1), 1.05) > 5 * treble(run(0), 1.05));
+      const on = run(1), off = run(0);
+      assert.ok(treble(on, 0.3) > 1.5 * treble(off, 0.3));
+      assert.ok(treble(on, 3.05) > 5 * treble(off, 3.05));
+   });
+
+   it('leave no whistle on for as long as the pedal is down', () => {
+      for (const id of ids.filter((id) => params(id).turbo)) {
+         const at = (turbo) => {
+            const settings = { version: 1, preset: id, overrides: { turbo, roughness: 0, pops: 0, whine: 0 } };
+            return powerSpectrum(render(settings, drive(id, 1, 1), { seconds: 2, skip: 7 }).x, SR, 8192);
+         };
+         const on = at(params(id).turbo.amount), off = at(0), hz = params(id).turbo.hz;
+         const total = bandPower(on, 20, 20000), whistle = bandPower(on, hz * 0.8, hz * 1.2) - bandPower(off, hz * 0.8, hz * 1.2);
+         assert.ok(whistle < 0.004 * total, `${id}: ${(10 * Math.log10(whistle / total)).toFixed(1)} dB`);
+      }
    });
 
    it('drop in pitch and brightness with size', () => {
