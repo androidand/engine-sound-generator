@@ -13,9 +13,24 @@ All optional; values outside the range are clamped.
 | `brake` | 0…1 | Truck air brakes hiss when released |
 | `reverse` | 0 or 1 | Reversing beeper, if the vehicle has one |
 | `slip` | 0…1 | Sliding tyres squeal; under power the wheels spin and the rpm rises |
-| `rpm`, `gear` | real rpm, gear from 1 | Only if the game simulates them; -1 and 0 leave it to the sound |
+| `rpm`, `gear` | real rpm, gear from 1 | Only if the game simulates them; -1 and 0 leave it to the sound. With only a gear, the revs follow from the speed |
 | `load` | 0…1 | Only if the game simulates it; -1 derives it from the throttle |
 | `doppler` | 0.5…2 | Pitch factor for a passing vehicle |
+
+## Gears in the game
+
+A game that shows the gear should run the gearbox itself, so that display,
+handling and sound agree:
+
+```js
+import { Gearbox } from 'engine-sound-generator/gearbox';
+
+const box = new Gearbox(resolveVehicleSound(settings).powertrain);
+// in every physics step
+box.step(speed, throttle, dt);
+voice.update({ speed, throttle, gear: box.gear });
+if (box.shifting) { /* the clutch is open: ease the pull */ }
+```
 
 ## Settings
 
@@ -64,16 +79,17 @@ Full throttle at 60 % of top speed. "Order" is the multiple of shaft speed.
 | v12 | 6831 | 6 (80%), 12 (12%), 18 (3%) | 913 Hz | 0.04 | -19.2 dB | 0.29 | 19.9 dB louder, spectrum 7.3 dB |
 | flat6 | 6669 | 3 (71%), 6 (13%), 9 (6%) | 596 Hz | 0.06 | -16.1 dB | 0.48 | 17.0 dB louder, spectrum 4.1 dB |
 | dieselCar | 3741 | 4 (67%), 2 (21%), 6 (4%) | 271 Hz | 0.08 | -16.0 dB | 0.46 | 15.1 dB louder, spectrum 4.6 dB |
+| van | 2220 | 4 (63%), 2 (15%), 6 (11%) | 189 Hz | 0.17 | -18.2 dB | 0.40 | 14.8 dB louder, spectrum 4.1 dB |
 | electric | 8400 | 2 (93%), 8 (6%), 12 (1%) | 386 Hz | 0.03 | -17.8 dB | 0.25 | 6.0 dB louder, spectrum 5.5 dB |
 | raceCar | 11970 | 5 (77%), 10 (13%), 15 (6%) | 1627 Hz | 0.04 | -16.5 dB | 0.28 | 9.7 dB louder, spectrum 13.0 dB |
 | stockCar | 6849 | 4 (77%), 8 (5%), 12 (4%) | 639 Hz | 0.06 | -16.8 dB | 0.25 | 7.6 dB louder, spectrum 9.3 dB |
-| truck | 1152 | 1.5 (24%), 9 (17%), 3 (15%) | 149 Hz | 0.26 | -16.9 dB | 0.61 | 12.3 dB louder, spectrum 9.9 dB |
-| bus | 1415 | 6 (41%), 3 (17%), 15 (12%) | 245 Hz | 0.20 | -18.8 dB | 0.39 | 10.6 dB louder, spectrum 9.4 dB |
+| truck | 810 | 3 (9%), 6 (9%), 2.5 (8%) | 129 Hz | 0.47 | -16.6 dB | 0.82 | 11.7 dB louder, spectrum 7.9 dB |
+| bus | 1140 | 9 (29%), 6 (25%), 3 (13%) | 184 Hz | 0.29 | -17.0 dB | 0.45 | 11.1 dB louder, spectrum 6.7 dB |
 | tractor | 1545 | 1.5 (35%), 6 (24%), 3 (16%) | 144 Hz | 0.29 | -18.9 dB | 0.50 | 13.0 dB louder, spectrum 5.5 dB |
 | locomotive | 993 | 6 (48%), 5.5 (23%), 12 (5%) | 140 Hz | 0.10 | -17.8 dB | 0.35 | 12.6 dB louder, spectrum 9.9 dB |
 | scooter | 8200 | 1 (24%), 4 (16%), 2 (15%) | 715 Hz | 0.58 | -17.3 dB | 0.70 | 11.7 dB louder, spectrum 5.8 dB |
 | motorcycleVTwin | 4753 | 2.5 (50%), 1 (32%), 2 (6%) | 210 Hz | 0.14 | -17.2 dB | 0.42 | 7.6 dB louder, spectrum 8.1 dB |
-| sportBike | 10979 | 4 (74%), 2 (14%), 6 (7%) | 832 Hz | 0.05 | -16.0 dB | 0.39 | 13.1 dB louder, spectrum 14.6 dB |
+| sportBike | 10979 | 4 (74%), 2 (14%), 6 (7%) | 832 Hz | 0.05 | -16.0 dB | 0.38 | 13.1 dB louder, spectrum 14.6 dB |
 | propPlane | 2700 | 6 (35%), 3 (27%), 2 (9%) | 414 Hz | 0.17 | -17.2 dB | 0.61 | 7.8 dB louder, spectrum 4.7 dB |
 | helicopter | 389 | 6 (7%), 6.5 (7%), 5.5 (7%) | 194 Hz | 0.77 | -20.9 dB | 0.88 | 3.3 dB louder, spectrum 2.3 dB |
 | jet | 9600 | 0.5 (20%), 15 (9%), 1 (6%) | 2727 Hz | 0.11 | -17.8 dB | 0.41 | 5.7 dB louder, spectrum 2.6 dB |
@@ -87,30 +103,31 @@ Full throttle at 60 % of top speed. "Order" is the multiple of shaft speed.
 RMS difference of third-octave spectra. The original presets differed by 0.8 to 2.4 dB.
 
 ```text
-inline4          hotHatch 8.1  v12 9.7  sportBike 10.4
+inline4          hotHatch 8.1  v12 9.7  sportBike 10.3
 hotHatch         scooter 6.9  inline4 8.1  v8 8.1
-twin             motorcycleVTwin 8.4  flat6 9.0  bus 9.3
+twin             motorcycleVTwin 8.4  flat6 9.0  scooter 9.4
 v6               speedboat 5.4  dieselCar 5.9  v8 7.6
 v8               v6 7.6  hotHatch 8.1  speedboat 8.4
 v12              flat6 6.7  raceCar 7.8  inline4 9.7
 flat6            stockCar 6.6  v12 6.7  speedboat 8.3
 dieselCar        v6 5.9  speedboat 9.3  v8 9.4
+van              motorcycleVTwin 8.0  truck 9.8  tractor 10.0
 electric         speedboat 9.2  v6 9.3  flat6 10.2
 raceCar          v12 7.8  sportBike 8.7  flat6 9.3
 stockCar         flat6 6.6  speedboat 7.6  scooter 8.6
-truck            tractor 8.8  bus 8.9  ship 9.7
-bus              motorcycleVTwin 7.6  truck 8.9  twin 9.3
-tractor          motorcycleVTwin 8.3  truck 8.8  bus 9.4
-locomotive       tractor 10.4  ship 11.0  truck 11.3
+truck            tractor 4.6  motorcycleVTwin 9.0  van 9.8
+bus              locomotive 9.6  ship 10.6  dieselCar 10.7
+tractor          truck 4.6  motorcycleVTwin 8.3  van 10.0
+locomotive       bus 9.6  truck 10.0  van 10.2
 scooter          speedboat 6.3  hotHatch 6.9  propPlane 7.8
-motorcycleVTwin  bus 7.6  tractor 8.3  twin 8.4
-sportBike        raceCar 8.7  v12 9.8  inline4 10.4
+motorcycleVTwin  van 8.0  tractor 8.3  twin 8.4
+sportBike        raceCar 8.7  v12 9.8  inline4 10.3
 propPlane        scooter 7.8  speedboat 7.8  twin 9.6
 helicopter       jet 10.3  airliner 10.7  tractor 10.7
 jet              airliner 6.4  helicopter 10.3  scooter 12.4
 airliner         jet 6.4  scooter 9.3  stockCar 9.4
 speedboat        v6 5.4  scooter 6.3  stockCar 7.6
-ship             truck 9.7  bus 10.5  locomotive 11.0
+ship             bus 10.6  locomotive 11.0  truck 11.8
 spaceship        twin 12.9  flat6 13.7  v12 14.6
 ```
 

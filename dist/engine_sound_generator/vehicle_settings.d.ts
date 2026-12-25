@@ -36,7 +36,7 @@ export declare const OVERRIDE_LIMITS: {
     readonly idleRpm: readonly [40, 20000];
     readonly redlineRpm: readonly [80, 25000];
     readonly topSpeed: readonly [1, 400];
-    readonly gears: readonly [1, 12];
+    readonly gears: readonly [1, 24];
     readonly size: readonly [0.4, 3];
     readonly pitch: readonly [0.5, 2];
     readonly gain: readonly [0, 2];
@@ -66,6 +66,10 @@ export type VehicleSoundParams = {
         topSpeed: number;
         gears: number;
         shiftTime: number;
+        /** Each gear reaches this many times the speed of the one below; 0 spaces them like a car's. */
+        gearStep: number;
+        /** Share of the redline at which it shifts up with the pedal down. */
+        shiftAt: number;
         spoolUp: number;
         spoolDown: number;
         slip: number;
@@ -201,7 +205,7 @@ type PresetDefinition = {
     air?: Partial<NonNullable<VehicleSoundParams['air']>>;
 };
 export type VehicleSoundFamily = 'car' | 'racing' | 'truck' | 'motorcycle' | 'train' | 'aircraft' | 'helicopter' | 'boat' | 'ship' | 'spaceship';
-declare const PRESETS: Record<"inline4" | "truck" | "helicopter" | "ship" | "spaceship" | "hotHatch" | "twin" | "v6" | "v8" | "v12" | "flat6" | "dieselCar" | "electric" | "raceCar" | "stockCar" | "bus" | "tractor" | "locomotive" | "scooter" | "motorcycleVTwin" | "sportBike" | "propPlane" | "jet" | "airliner" | "speedboat", PresetDefinition>;
+declare const PRESETS: Record<"inline4" | "truck" | "helicopter" | "ship" | "spaceship" | "hotHatch" | "twin" | "v6" | "v8" | "v12" | "flat6" | "dieselCar" | "van" | "electric" | "raceCar" | "stockCar" | "bus" | "tractor" | "locomotive" | "scooter" | "motorcycleVTwin" | "sportBike" | "propPlane" | "jet" | "airliner" | "speedboat", PresetDefinition>;
 export type VehicleSoundPreset = keyof typeof PRESETS;
 export declare const VEHICLE_SOUND_PRESETS: readonly {
     id: VehicleSoundPreset;

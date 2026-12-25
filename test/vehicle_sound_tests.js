@@ -234,6 +234,14 @@ describe('powertrains', () => {
       assert.ok(states.at(-1).load > 0.95);
    });
 
+   it('follow the gear of the game, and work the revs out from the speed', () => {
+      const { powertrain: p } = params('truck'), speed = p.topSpeed * 0.5;
+      const at = (gear) => render('truck', { throttle: 1, speed, gear }, { seconds: 2 }).states.at(-1);
+      assert.equal(at(10).gear, 10);
+      const ratio = at(10).rpm / at(12).rpm;
+      assert.ok(Math.abs(ratio - p.gearStep ** 2) < 0.15, String(ratio));
+   });
+
    it('spool an airliner more slowly than a fighter, and both more slowly than a car revs', () => {
       const rise = (id) => {
          const { idleRpm, redlineRpm } = params(id).powertrain;

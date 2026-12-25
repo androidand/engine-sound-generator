@@ -22,6 +22,10 @@
       "types": "./dist/engine_sound_generator/vehicle_sound.d.ts",
       "default": "./dist/engine_sound_generator/vehicle_sound.js"
     },
+    "./gearbox": {
+      "types": "./dist/engine_sound_generator/gearbox.d.ts",
+      "default": "./dist/engine_sound_generator/gearbox.js"
+    },
     "./vehicle-settings": {
       "types": "./dist/engine_sound_generator/vehicle_settings.d.ts",
       "default": "./dist/engine_sound_generator/vehicle_settings.js"

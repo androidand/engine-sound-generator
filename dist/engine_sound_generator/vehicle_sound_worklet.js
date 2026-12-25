@@ -1,5 +1,78 @@
 (() => {
 /*
+ * Automatic gearbox. MIT License, see LICENSE.
+ *
+ * The sound voices use it, and a game can run the same one to show the gear or
+ * to ease the engine while it shifts. The build puts this file in front of
+ * `vehicle_sound_core.js` in the worklet bundle, so it has no imports.
+ */
+
+/** Share of the redline below which no gear is skipped to. */
+const SKIP_TO = 0.42;
+
+/** Speed at the top of every gear. Real gearboxes with many gears have equal steps between them. */
+const gearTops = ({ gears, gearStep = 0, topSpeed }) =>
+   Array.from({ length: gears }, (_, g) => topSpeed * (gearStep > 1 ? gearStep ** (g + 1 - gears) : ((g + 1) / gears) ** 0.75));
+
+class Gearbox {
+   constructor(powertrain) {
+      this.p = powertrain;
+      this.tops = gearTops(powertrain);
+      /** 1-based. */
+      this.gear = 1;
+      this.shiftLeft = 0;
+      this.cooldown = 0;
+      this.inGear = 0;
+      this.slowThrottle = 0;
+   }
+
+   /** The clutch is open. */
+   get shifting() { return this.shiftLeft > 0; }
+
+   /** Share of the redline that the wheels turn the engine at, in a gear. */
+   share(speed, gear = this.gear) { return Math.abs(speed) / this.tops[gear - 1]; }
+
+   /** Puts it in a gear, for a host that decides that itself. */
+   shift(gear) {
+      this.gear = Math.min(this.tops.length, Math.max(1, Math.round(gear)));
+      this.shiftLeft = this.p.shiftTime;
+      this.cooldown = this.p.shiftTime + 0.35;
+      this.inGear = 0;
+   }
+
+   /** Lets time pass, for a host that shifts by itself. */
+   wait(dt) {
+      this.shiftLeft = Math.max(0, this.shiftLeft - dt);
+      this.cooldown = Math.max(0, this.cooldown - dt);
+      this.inGear += dt;
+   }
+
+   /** Call at a steady pace. Returns how many gears it went up, negative for down. */
+   step(speed, throttle, dt) {
+      const last = this.tops.length, from = this.gear;
+      this.wait(dt);
+      this.slowThrottle += (Math.min(1, Math.max(0, throttle)) - this.slowThrottle) * (1 - Math.exp(-dt / 0.6));
+      if (this.cooldown > 0) return 0;
+      const slow = this.slowThrottle, steps = this.p.gearStep > 1;
+      const share = this.share(speed);
+      let next = from;
+      const { shiftAt = 0.95 } = this.p;
+      if (from < last && share > 0.5 + (shiftAt - 0.5) * slow) {
+         // A gear that hardly lasted was too low: skip one, as truck drivers do.
+         const most = steps && this.inGear < 2 ? 2 : 1;
+         next++;
+         while (next < last && next - from < most && this.share(speed, next + 1) >= SKIP_TO) next++;
+      } else if (from > 1 && share < 0.22 + (steps ? 0.16 : 0.2) * slow) {
+         next--;
+         while (steps && next > 1 && this.share(speed, next) < 0.5) next--;
+      }
+      if (next !== from) this.shift(next);
+      return next - from;
+   }
+}
+
+
+/*
  * Vehicle sound synthesis core. MIT License, see LICENSE.
  *
  * One voice is a powertrain (controls to rpm, gear and load) feeding a few
@@ -7,10 +80,11 @@
  * combustion + air; a propeller plane is combustion + blades + air; a jet has no
  * combustion at all.
  *
- * This file runs inside an AudioWorklet and in Node tests, so it has no imports
- * and touches no globals. The build script strips the `export` line and appends
- * it to the worklet bundle. Parameters come from `vehicle_settings.ts`.
+ * This file runs inside an AudioWorklet and in Node tests, so it touches no
+ * globals. The build script puts `gearbox.js` in place of the only import,
+ * strips the `export` line and appends it to the worklet bundle. Parameters come from `vehicle_settings.ts`.
  */
+
 
 const CHUNK = 64;
 const SINE_SIZE = 2048;
@@ -78,14 +152,10 @@ class Powertrain {
    constructor(p) {
       this.p = p;
       this.rpm = p.idleRpm;
-      this.gear = 0;
-      this.shiftLeft = 0;
-      this.cooldown = 0;
-      this.throttle = 0; this.slowThrottle = 0;
+      this.box = new Gearbox(p);
+      this.throttle = 0;
       this.speed = 0; this.airborne = 0; this.climb = 0; this.load = 0; this.brake = 0; this.bend = 1;
       this.lastGear = 0; this.slip = 0; this.blip = 0;
-      this.tops = [];
-      for (let g = 1; g <= p.gears; g++) this.tops.push(p.topSpeed * (g / p.gears) ** 0.75);
       this.out = {
          rpm0: this.rpm, rpm1: this.rpm, frac: 0, load: 0, throttle: 0, speed: 0, speedFrac: 0,
          airborne: 0, climb: 0, overrun: 0, shift: 0, bend0: 1, bend1: 1, brake: 0, reverse: 0, slip: 0,
@@ -96,7 +166,6 @@ class Powertrain {
       const p = this.p, out = this.out;
       const throttleIn = clamp(c.throttle, 0, 1);
       this.throttle += (throttleIn - this.throttle) * approach(0.03, dt);
-      this.slowThrottle += (throttleIn - this.slowThrottle) * approach(0.6, dt);
       this.speed += (Math.abs(c.speed) - this.speed) * approach(0.08, dt);
       this.airborne += (clamp(c.airborne, 0, 1) - this.airborne) * approach(0.06, dt);
       this.climb += (clamp(c.climb, -1, 1) - this.climb) * approach(0.25, dt);
@@ -113,13 +182,14 @@ class Powertrain {
       if (c.rpm >= 0) {
          target = Math.min(c.rpm, p.redlineRpm * 1.1);
          tau = 0.03;
+         this.box.wait(dt);
          if (c.gear > 0) {
-            if (this.lastGear > 0 && c.gear !== this.lastGear) this.shift(c.gear < this.lastGear);
-            this.gear = c.gear - 1;
+            if (this.lastGear > 0 && c.gear !== this.lastGear) this.shift(c.gear);
+            else this.box.gear = c.gear;
          }
       } else if (p.kind === 'geared') {
-         target = this.geared(thr, dt, span);
-         tau = this.shiftLeft > 0 ? 0.05 : target > this.rpm ? p.spoolUp : p.spoolDown;
+         target = this.geared(c, dt, span);
+         tau = this.box.shifting ? 0.05 : target > this.rpm ? p.spoolUp : p.spoolDown;
       } else if (p.kind === 'direct') {
          target = p.redlineRpm * mix(speedFrac, Math.max(speedFrac, thr), this.airborne);
          tau = 0.05;
@@ -132,9 +202,7 @@ class Powertrain {
          tau = target > this.rpm ? p.spoolUp : p.spoolDown;
       }
       this.lastGear = c.gear;
-      this.shiftLeft = Math.max(0, this.shiftLeft - dt);
       this.blip = Math.max(0, this.blip - dt);
-      this.cooldown = Math.max(0, this.cooldown - dt);
 
       out.rpm0 = this.rpm;
       this.rpm += (Math.max(0, target) - this.rpm) * approach(tau, dt);
@@ -146,7 +214,7 @@ class Powertrain {
       if (c.load >= 0) load = c.load;
       // Shifting up, the clutch cuts the drive. Shifting down, the throttle blips to match the revs.
       if (this.blip > 0) load = Math.max(load, 0.55);
-      else if (this.shiftLeft > 0) load *= 0.12;
+      else if (this.box.shifting) load *= 0.12;
       this.load += (clamp(load, 0, 1) - this.load) * approach(0.012, dt);
       out.load = this.load;
       out.throttle = thr;
@@ -155,40 +223,38 @@ class Powertrain {
       out.airborne = this.airborne;
       out.climb = this.climb;
       out.overrun = (1 - this.load) * ramp(out.frac, 0.25, 0.5);
-      out.shift = this.shiftLeft > 0 ? 1 : 0;
+      out.shift = this.box.shifting ? 1 : 0;
       out.brake = this.brake;
       out.reverse = c.reverse > 0.5 ? 1 : 0;
       out.slip = this.slip * (1 - this.airborne);
       return out;
    }
 
-   shift(down) {
-      this.shiftLeft = this.p.shiftTime;
-      this.cooldown = this.p.shiftTime + 0.35;
+   shift(gear) {
+      const down = gear < this.box.gear;
+      this.box.shift(gear);
       this.blip = down ? Math.min(0.14, this.p.shiftTime) : 0;
    }
 
-   geared(thr, dt, span) {
-      const p = this.p, last = this.tops.length - 1;
-      if (this.airborne > 0.5) return p.idleRpm + thr * span;
+   geared(c, dt, span) {
+      const { p, box } = this, thr = this.throttle;
       // Driven wheels that spin let the engine run ahead of the road.
-      const spin = 1 + 0.35 * this.slip * thr;
-      let rolling = this.speed * spin / this.tops[this.gear] * p.redlineRpm;
-      const from = this.gear;
-      if (this.cooldown <= 0) {
-         const slow = this.slowThrottle;
-         if (this.gear < last && rolling > p.redlineRpm * (0.5 + 0.45 * slow)) this.gear++;
-         else if (this.gear > 0 && rolling < p.redlineRpm * (0.22 + 0.2 * slow)) this.gear--;
-         else { return this.launch(rolling, thr, span); }
-         this.shift(this.gear < from);
-         rolling = this.speed * spin / this.tops[this.gear] * p.redlineRpm;
+      const speed = this.speed * (1 + 0.35 * this.slip * thr);
+      const own = c.gear > 0 ? Math.min(box.tops.length, Math.round(c.gear)) : 0;
+      if (own > 0) {
+         box.wait(dt);
+         // The first gear it hears of is no shift.
+         if (this.lastGear > 0 && own !== box.gear) this.shift(own);
+         else box.gear = own;
       }
-      return this.launch(rolling, thr, span);
+      if (this.airborne > 0.5) return p.idleRpm + thr * span;
+      if (own === 0 && box.step(speed, c.throttle, dt) < 0) this.blip = Math.min(0.14, p.shiftTime);
+      return this.launch(box.share(speed) * p.redlineRpm, thr, span);
    }
 
    /** The clutch slips in first gear, so the engine can rev before the wheels catch up. */
    launch(rolling, thr, span) {
-      const slip = this.gear === 0 ? this.p.idleRpm + thr * span * 0.4 : this.p.idleRpm;
+      const slip = this.box.gear === 1 ? this.p.idleRpm + thr * span * 0.4 : this.p.idleRpm;
       return clamp(Math.max(rolling, slip), this.p.idleRpm, this.p.redlineRpm);
    }
 }
@@ -731,8 +797,9 @@ class VehicleSoundEngine {
       // Keep the driving state; an engine with another rpm range starts at the same relative rpm.
       const frac = clamp((from.rpm - from.p.idleRpm) / (from.p.redlineRpm - from.p.idleRpm), 0, 1);
       to.rpm = to.p.idleRpm + frac * (to.p.redlineRpm - to.p.idleRpm);
-      to.gear = Math.min(from.gear, to.tops.length - 1);
-      for (const key of ['throttle', 'slowThrottle', 'speed', 'airborne', 'climb', 'load', 'brake', 'slip', 'bend', 'lastGear']) to[key] = from[key];
+      to.box.gear = Math.min(from.box.gear, to.box.tops.length);
+      to.box.slowThrottle = from.box.slowThrottle;
+      for (const key of ['throttle', 'speed', 'airborne', 'climb', 'load', 'brake', 'slip', 'bend', 'lastGear']) to[key] = from[key];
       // Nothing to fade from while silent: a reused traffic voice must not start as the previous vehicle.
       this.old = this.gain === 0 ? null : this.voice;
       this.voice = next;
@@ -742,8 +809,8 @@ class VehicleSoundEngine {
    stop() { this.stopping = true; }
 
    get state() {
-      const { rpm, gear, load } = this.voice.train;
-      return { rpm, gear: gear + 1, load };
+      const { rpm, box, load } = this.voice.train;
+      return { rpm, gear: box.gear, load };
    }
 
    /** Fills `out`. Returns false once a stop has faded out completely. */

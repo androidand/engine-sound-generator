@@ -44,7 +44,7 @@ export type VehicleSoundSettings = {
 
 /** Allowed range per numeric override; values outside are clamped, not rejected. */
 export const OVERRIDE_LIMITS = {
-    cylinders: [1, 16], idleRpm: [40, 20000], redlineRpm: [80, 25000], topSpeed: [1, 400], gears: [1, 12],
+    cylinders: [1, 16], idleRpm: [40, 20000], redlineRpm: [80, 25000], topSpeed: [1, 400], gears: [1, 24],
     size: [0.4, 3], pitch: [0.5, 2], gain: [0, 2], turbo: [0, 2], brightness: [0.4, 2.5], roughness: [0, 3],
     pops: [0, 3], whine: [0, 3], blades: [2, 8],
 } as const satisfies Partial<Record<keyof VehicleSoundOverrides, readonly [number, number]>>;
@@ -62,6 +62,10 @@ export type VehicleSoundParams = {
     powertrain: {
         kind: 'geared' | 'direct' | 'spool';
         idleRpm: number; redlineRpm: number; topSpeed: number; gears: number; shiftTime: number;
+        /** Each gear reaches this many times the speed of the one below; 0 spaces them like a car's. */
+        gearStep: number;
+        /** Share of the redline at which it shifts up with the pedal down. */
+        shiftAt: number;
         spoolUp: number; spoolDown: number; slip: number; hold: number;
     };
     combustion?: {
@@ -173,6 +177,14 @@ const PRESETS = definePresets({
         turbo: { amount: 0.55, hz: 3600, blowOff: 0.2 },
         air: { wind: 0.2, tyres: 0.24, dullHz: 900 },
     },
+    van: {
+        // An old diesel without a turbo, in no hurry.
+        label: 'Diesel van', family: 'car', level: 0.25, cylinders: 4, layout: 'inline',
+        powertrain: { kind: 'geared', idleRpm: 700, redlineRpm: 3700, topSpeed: 40, gears: 5, gearStep: 1.45, shiftAt: 0.78, shiftTime: 0.3, spoolUp: 0.16, spoolDown: 0.24 },
+        combustion: { pipeHz: 48, pulseMs: 1.3, dark: 330, bright: 1700, formantHz: 170, formant: 0.8, rasp: 0.35, drive: 1, idle: 0.65, bass: 0.7, bassHz: 85, clatter: 0.2, clatterHz: 1000, intake: 0.35, intakeHz: 340, unevenness: 0.07, limiter: false },
+        air: { wind: 0.16, tyres: 0.3, dullHz: 560 },
+        skid: { amount: 1.2 },
+    },
     electric: {
         label: 'Electric car', family: 'car', level: 0.42,
         powertrain: { kind: 'direct', idleRpm: 0, redlineRpm: 14000, topSpeed: 60 },
@@ -197,7 +209,7 @@ const PRESETS = definePresets({
     truck: {
         // Two exhaust manifolds of three cylinders each: they beat at half the firing rate, an octave down.
         label: 'Diesel truck', family: 'truck', level: 0.32, cylinders: 6, layout: 'v',
-        powertrain: { kind: 'geared', idleRpm: 420, redlineRpm: 1350, topSpeed: 30, gears: 8, shiftTime: 0.38, spoolUp: 0.22, spoolDown: 0.3 },
+        powertrain: { kind: 'geared', idleRpm: 420, redlineRpm: 1350, topSpeed: 30, gears: 12, gearStep: 1.24, shiftAt: 0.82, shiftTime: 0.45, spoolUp: 0.22, spoolDown: 0.3 },
         combustion: { pipeHz: 25, pulseMs: 1.2, bankPitch: 1.16, bankGain: 0.4, dark: 320, bright: 1900, formantHz: 88, formant: 0.8, rasp: 1.1, drive: 3, idle: 0.5, bass: 3.4, bassHz: 62, clatter: 0.35, clatterHz: 500, intake: 0.8, intakeHz: 250, unevenness: 0.14, roughness: 0.03, limiter: false },
         turbo: { amount: 1.4, hz: 2900, lag: 0.7, blowOff: 0.5 },
         air: { wind: 0.09, tyres: 0.27, dullHz: 380, airBrakes: 1.25, reverseBeep: true },
@@ -205,9 +217,8 @@ const PRESETS = definePresets({
     },
     bus: {
         label: 'City bus', family: 'truck', level: 0.21, cylinders: 6, layout: 'inline',
-        powertrain: { kind: 'geared', idleRpm: 520, redlineRpm: 1900, topSpeed: 24, gears: 4, shiftTime: 0.5, spoolUp: 0.3, spoolDown: 0.4 },
+        powertrain: { kind: 'geared', idleRpm: 520, redlineRpm: 1900, topSpeed: 24, gears: 6, gearStep: 1.4, shiftAt: 0.78, shiftTime: 0.5, spoolUp: 0.3, spoolDown: 0.4 },
         combustion: { pipeHz: 33, pipeFeedback: 0.3, pulseMs: 1.3, dark: 340, bright: 2200, formantHz: 130, formant: 1.2, rasp: 0.8, drive: 2.4, idle: 0.55, bass: 1.4, bassHz: 75, clatter: 0.25, clatterHz: 800, intake: 0.7, intakeHz: 380, unevenness: 0.05, limiter: false },
-        turbo: { amount: 1.18, hz: 3400, lag: 0.55, blowOff: 0.25 },
         tones: { list: [{ order: 520, gain: 0.1, load: 0.5, bySpeed: true, steady: 0.3 }, { order: 1040, gain: 0.045, load: 0.5, bySpeed: true, steady: 0.3 }] },
         air: { wind: 0.12, tyres: 0.35, dullHz: 480, airBrakes: 1.75, reverseBeep: true },
         skid: { amount: 1.5 },
@@ -374,7 +385,7 @@ export const resolveVehicleSound = (input: unknown): VehicleSoundParams => {
 
     const idleRpm = o.idleRpm ?? base.powertrain.idleRpm;
     const powertrain = {
-        gears: 1, shiftTime: 0.2, spoolUp: 0.09, spoolDown: 0.16, slip: 0, hold: 0,
+        gears: 1, gearStep: 0, shiftAt: 0.95, shiftTime: 0.2, spoolUp: 0.09, spoolDown: 0.16, slip: 0, hold: 0,
         ...base.powertrain,
         idleRpm,
         redlineRpm: Math.max(o.redlineRpm ?? base.powertrain.redlineRpm, idleRpm * 1.2 + 1),

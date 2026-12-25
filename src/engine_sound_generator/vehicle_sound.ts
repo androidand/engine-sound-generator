@@ -27,7 +27,7 @@ export type VehicleSoundControls = {
     slip: number;
     /** Real rpm if the game simulates it; -1 lets the built-in powertrain decide. */
     rpm: number;
-    /** 1-based gear that goes with `rpm`, so shifts are heard; 0 if unknown. */
+    /** 1-based gear the game is in, with or without `rpm`; 0 lets the built-in gearbox decide. */
     gear: number;
     /** 0…1 engine load; -1 derives it from the throttle. */
     load: number;
