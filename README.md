@@ -133,6 +133,7 @@ engine-sound-generator/
 | `engine-sound-generator/three` | Three.js adapter |
 | `engine-sound-generator/drivetrain` | Drivetrain model + presets |
 | `engine-sound-generator/worklet` | AudioWorklet module with both processors, one file without imports |
+| `engine-sound-generator/vehicle-worklet` | The same with the vehicle processor only, which is smaller |
 
 ## Building
 

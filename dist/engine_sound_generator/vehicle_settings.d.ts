@@ -154,6 +154,11 @@ export type VehicleSoundParams = {
         pulse: number;
         shimmer: number;
     };
+    /** Squeal of sliding tyres; vehicles with tyres have it. */
+    skid?: {
+        amount: number;
+        hz: number;
+    };
     air?: {
         wind: number;
         tyres: number;
@@ -185,10 +190,11 @@ type PresetDefinition = {
     jet?: Omit<NonNullable<VehicleSoundParams['jet']>, 'size' | 'pitch'>;
     water?: Omit<NonNullable<VehicleSoundParams['water']>, 'size'>;
     space?: Omit<NonNullable<VehicleSoundParams['space']>, 'size' | 'pitch'>;
+    skid?: Partial<NonNullable<VehicleSoundParams['skid']>>;
     air?: Partial<NonNullable<VehicleSoundParams['air']>>;
 };
-export type VehicleSoundFamily = 'car' | 'racing' | 'truck' | 'motorcycle' | 'aircraft' | 'helicopter' | 'boat' | 'ship' | 'spaceship';
-declare const PRESETS: Record<"inline4" | "truck" | "helicopter" | "ship" | "spaceship" | "hotHatch" | "twin" | "v6" | "v8" | "v12" | "flat6" | "dieselCar" | "electric" | "raceCar" | "stockCar" | "motorcycleVTwin" | "sportBike" | "propPlane" | "jet" | "airliner" | "speedboat", PresetDefinition>;
+export type VehicleSoundFamily = 'car' | 'racing' | 'truck' | 'motorcycle' | 'train' | 'aircraft' | 'helicopter' | 'boat' | 'ship' | 'spaceship';
+declare const PRESETS: Record<"inline4" | "truck" | "helicopter" | "ship" | "spaceship" | "hotHatch" | "twin" | "v6" | "v8" | "v12" | "flat6" | "dieselCar" | "electric" | "raceCar" | "stockCar" | "bus" | "tractor" | "locomotive" | "scooter" | "motorcycleVTwin" | "sportBike" | "propPlane" | "jet" | "airliner" | "speedboat", PresetDefinition>;
 export type VehicleSoundPreset = keyof typeof PRESETS;
 export declare const VEHICLE_SOUND_PRESETS: readonly {
     id: VehicleSoundPreset;

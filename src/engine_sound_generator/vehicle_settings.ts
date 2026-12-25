@@ -81,6 +81,8 @@ export type VehicleSoundParams = {
     jet?: { roar: number; hiss: number; fan: number; fanBlades: number; buzz: number; afterburner: number; size: number; pitch: number };
     water?: { wash: number; slap: number; slapRate: number; churn: number; blades: number; ratio: number; size: number };
     space?: { size: number; pitch: number; pulse: number; shimmer: number };
+    /** Squeal of sliding tyres; vehicles with tyres have it. */
+    skid?: { amount: number; hz: number };
     air?: { wind: number; tyres: number; airBrakes: number; reverseBeep: boolean };
 };
 
@@ -100,10 +102,11 @@ type PresetDefinition = {
     jet?: Omit<NonNullable<VehicleSoundParams['jet']>, 'size' | 'pitch'>;
     water?: Omit<NonNullable<VehicleSoundParams['water']>, 'size'>;
     space?: Omit<NonNullable<VehicleSoundParams['space']>, 'size' | 'pitch'>;
+    skid?: Partial<NonNullable<VehicleSoundParams['skid']>>;
     air?: Partial<NonNullable<VehicleSoundParams['air']>>;
 };
 
-export type VehicleSoundFamily = 'car' | 'racing' | 'truck' | 'motorcycle' | 'aircraft' | 'helicopter' | 'boat' | 'ship' | 'spaceship';
+export type VehicleSoundFamily = 'car' | 'racing' | 'truck' | 'motorcycle' | 'train' | 'aircraft' | 'helicopter' | 'boat' | 'ship' | 'spaceship';
 
 const ENGINE: Required<Engine> = {
     strokes: 4, pitch: 1, pulseMs: 0.9, pipeHz: 60, bankPitch: 1.12, bankGain: 0.8, pipeFeedback: 0.55,
@@ -116,50 +119,50 @@ const definePresets = <K extends string>(presets: Record<K, PresetDefinition>) =
 const PRESETS = definePresets({
     // --- Cars -------------------------------------------------------------
     inline4: {
-        label: 'Inline-4 car', family: 'car', level: 0.31, cylinders: 4, layout: 'inline',
+        label: 'Inline-4 car', family: 'car', level: 0.29, cylinders: 4, layout: 'inline',
         powertrain: { kind: 'geared', idleRpm: 800, redlineRpm: 6800, topSpeed: 52, gears: 5, shiftTime: 0.2 },
         combustion: { pipeHz: 72, pulseMs: 0.8, bright: 2990, formantHz: 290, intake: 0.6 },
         air: { wind: 0.25, tyres: 0.22 },
     },
     hotHatch: {
-        label: 'Turbo inline-4', family: 'car', level: 0.26, cylinders: 4, layout: 'inline',
+        label: 'Turbo inline-4', family: 'car', level: 0.24, cylinders: 4, layout: 'inline',
         powertrain: { kind: 'geared', idleRpm: 900, redlineRpm: 7000, topSpeed: 62, gears: 6, shiftTime: 0.13 },
         combustion: { pipeHz: 62, pulseMs: 0.7, bright: 3770, formantHz: 230, rasp: 0.8, pops: 0.7, drive: 1.1 },
         turbo: { amount: 1 },
         air: { wind: 0.25, tyres: 0.22 },
     },
     twin: {
-        label: 'Two-cylinder microcar', family: 'car', level: 0.61, cylinders: 2, layout: 'inline',
+        label: 'Two-cylinder microcar', family: 'car', level: 0.53, cylinders: 2, layout: 'inline',
         powertrain: { kind: 'geared', idleRpm: 950, redlineRpm: 6000, topSpeed: 36, gears: 4, shiftTime: 0.25 },
         combustion: { pipeHz: 120, pulseMs: 0.6, dark: 670, bright: 3380, formantHz: 520, roughness: 0.035, intakeHz: 700 },
         air: { wind: 0.2, tyres: 0.2 },
     },
     v6: {
-        label: 'V6', family: 'car', level: 0.29, cylinders: 6, layout: 'v',
+        label: 'V6', family: 'car', level: 0.28, cylinders: 6, layout: 'v',
         powertrain: { kind: 'geared', idleRpm: 720, redlineRpm: 6800, topSpeed: 62, gears: 6, shiftTime: 0.17 },
         combustion: { pipeHz: 54, pulseMs: 0.85, bright: 3120, formantHz: 340, bankGain: 0.72, rasp: 0.55, intakeHz: 360 },
         air: { wind: 0.25, tyres: 0.22 },
     },
     v8: {
-        label: 'Cross-plane V8', family: 'car', level: 0.31, cylinders: 8, layout: 'crossplane',
+        label: 'Cross-plane V8', family: 'car', level: 0.29, cylinders: 8, layout: 'crossplane',
         powertrain: { kind: 'geared', idleRpm: 620, redlineRpm: 6200, topSpeed: 62, gears: 5, shiftTime: 0.2 },
         combustion: { pipeHz: 38, pulseMs: 1.4, dark: 320, bright: 2210, formantHz: 135, formant: 0.8, bankGain: 0.62, bankPitch: 1.2, rasp: 0.6, roughness: 0.04, unevenness: 0.12, drive: 1.1, pops: 0.35, intakeHz: 260 },
         air: { wind: 0.25, tyres: 0.25 },
     },
     v12: {
-        label: 'V12', family: 'car', level: 0.19, cylinders: 12, layout: 'v',
+        label: 'V12', family: 'car', level: 0.18, cylinders: 12, layout: 'v',
         powertrain: { kind: 'geared', idleRpm: 850, redlineRpm: 8400, topSpeed: 85, gears: 6, shiftTime: 0.12 },
         combustion: { pipeHz: 82, pulseMs: 0.5, dark: 670, bright: 5460, formantHz: 620, bankGain: 0.9, bankPitch: 1.05, unevenness: 0.03, roughness: 0.012, rasp: 0.45, intake: 0.8, intakeHz: 620 },
         air: { wind: 0.25, tyres: 0.2 },
     },
     flat6: {
-        label: 'Flat-6', family: 'car', level: 0.33, cylinders: 6, layout: 'flat',
+        label: 'Flat-6', family: 'car', level: 0.31, cylinders: 6, layout: 'flat',
         powertrain: { kind: 'geared', idleRpm: 850, redlineRpm: 8200, topSpeed: 80, gears: 6, shiftTime: 0.12 },
         combustion: { pipeHz: 88, pulseMs: 0.6, dark: 540, bright: 4680, formantHz: 460, formant: 0.75, bankGain: 0.7, bankPitch: 1.3, rasp: 0.9, unevenness: 0.09, intakeHz: 540, clatter: 0.05, clatterHz: 2600 },
         air: { wind: 0.25, tyres: 0.2 },
     },
     dieselCar: {
-        label: 'Diesel car', family: 'car', level: 0.43, cylinders: 4, layout: 'inline',
+        label: 'Diesel car', family: 'car', level: 0.40, cylinders: 4, layout: 'inline',
         powertrain: { kind: 'geared', idleRpm: 780, redlineRpm: 4600, topSpeed: 50, gears: 6, shiftTime: 0.24 },
         combustion: { pipeHz: 50, pulseMs: 1.2, dark: 340, bright: 1560, formantHz: 180, clatter: 0.42, clatterHz: 1650, intake: 0.2, limiter: false, unevenness: 0.09 },
         turbo: { amount: 0.55, hz: 6200, blowOff: 0.2 },
@@ -173,34 +176,65 @@ const PRESETS = definePresets({
     },
     // --- Racing -----------------------------------------------------------
     raceCar: {
-        label: 'Race car', family: 'racing', level: 0.15, cylinders: 10, layout: 'v',
+        label: 'Race car', family: 'racing', level: 0.14, cylinders: 10, layout: 'v',
         powertrain: { kind: 'geared', idleRpm: 2800, redlineRpm: 15500, topSpeed: 90, gears: 7, shiftTime: 0.05, spoolUp: 0.045, spoolDown: 0.08 },
         combustion: { pipeHz: 130, pulseMs: 0.32, dark: 1440, bright: 8450, formantHz: 1150, formant: 0.8, rasp: 0.8, drive: 1.5, bankGain: 0.92, bankPitch: 1.02, pops: 1.2, intakeHz: 950, intake: 0.7, roughness: 0.03 },
         tones: { list: [{ order: 2300, gain: 0.13, load: 0.4, bySpeed: true }, { order: 3450, gain: 0.05, load: 0.4, bySpeed: true }] },
         air: { wind: 0.35, tyres: 0.25 },
     },
     stockCar: {
-        label: 'Stock car', family: 'racing', level: 0.15, cylinders: 8, layout: 'crossplane',
+        label: 'Stock car', family: 'racing', level: 0.14, cylinders: 8, layout: 'crossplane',
         powertrain: { kind: 'geared', idleRpm: 1300, redlineRpm: 9200, topSpeed: 88, gears: 4, shiftTime: 0.1, spoolUp: 0.06, spoolDown: 0.1 },
         combustion: { pipeHz: 74, pulseMs: 0.7, dark: 770, bright: 4680, formantHz: 330, formant: 0.8, rasp: 1.1, drive: 1.8, bankGain: 0.6, bankPitch: 1.25, pops: 1.5, roughness: 0.07, unevenness: 0.13 },
         air: { wind: 0.3, tyres: 0.3 },
     },
     // --- Trucks and motorcycles --------------------------------------------
     truck: {
-        label: 'Diesel truck', family: 'truck', level: 0.38, cylinders: 6, layout: 'inline',
+        label: 'Diesel truck', family: 'truck', level: 0.37, cylinders: 6, layout: 'inline',
         powertrain: { kind: 'geared', idleRpm: 560, redlineRpm: 2300, topSpeed: 30, gears: 8, shiftTime: 0.38, spoolUp: 0.22, spoolDown: 0.3 },
         combustion: { pipeHz: 27, pulseMs: 2.4, dark: 240, bright: 900, formantHz: 88, formant: 0.9, clatter: 0.36, clatterHz: 1050, intake: 0.25, intakeHz: 190, drive: 1.1, unevenness: 0.08, limiter: false },
         turbo: { amount: 1.1, hz: 5200, lag: 0.7, blowOff: 0.5 },
         air: { wind: 0.2, tyres: 0.45, airBrakes: 1, reverseBeep: true },
     },
+    bus: {
+        label: 'City bus', family: 'truck', level: 0.31, cylinders: 6, layout: 'inline',
+        powertrain: { kind: 'geared', idleRpm: 620, redlineRpm: 2500, topSpeed: 24, gears: 4, shiftTime: 0.5, spoolUp: 0.3, spoolDown: 0.4 },
+        combustion: { pipeHz: 36, pulseMs: 2, dark: 300, bright: 1150, formantHz: 125, formant: 1, clatter: 0.2, clatterHz: 1350, intake: 0.35, intakeHz: 260, unevenness: 0.05, limiter: false },
+        turbo: { amount: 0.8, hz: 6800, lag: 0.55, blowOff: 0.25 },
+        tones: { list: [{ order: 520, gain: 0.07, load: 0.5, bySpeed: true }, { order: 1040, gain: 0.03, load: 0.5, bySpeed: true }] },
+        air: { wind: 0.2, tyres: 0.4, airBrakes: 1.2, reverseBeep: true },
+    },
+    tractor: {
+        label: 'Farm tractor', family: 'truck', level: 0.33, cylinders: 3, layout: 'inline',
+        powertrain: { kind: 'geared', idleRpm: 480, redlineRpm: 1900, topSpeed: 12, gears: 3, shiftTime: 0.45, spoolUp: 0.35, spoolDown: 0.45 },
+        combustion: { pipeHz: 58, pulseMs: 2.2, dark: 260, bright: 1250, formantHz: 150, formant: 1.1, rasp: 0.9, clatter: 0.5, clatterHz: 900, intake: 0.1, drive: 1.4, roughness: 0.05, unevenness: 0.16, limiter: false },
+        air: { wind: 0.05, tyres: 0.5 },
+        skid: { amount: 0.35, hz: 420 },
+    },
+    // --- Trains ---------------------------------------------------------------
+    locomotive: {
+        label: 'Diesel locomotive', family: 'train', level: 0.29, cylinders: 12, layout: 'v',
+        powertrain: { kind: 'spool', idleRpm: 300, redlineRpm: 1000, topSpeed: 35, spoolUp: 1.3, spoolDown: 1.6 },
+        combustion: { pipeHz: 30, pulseMs: 3, dark: 230, bright: 720, formantHz: 72, formant: 1.1, rasp: 0.6, clatter: 0.14, clatterHz: 800, intake: 0.2, intakeHz: 170, drive: 1.2, unevenness: 0.12, bankPitch: 1.15, limiter: false },
+        turbo: { amount: 0.9, hz: 4300, lag: 1.1, blowOff: 0 },
+        tones: { list: [{ order: 700, gain: 0.08, load: 0.7, bySpeed: true }] },
+        air: { wind: 0.3, tyres: 0.6, airBrakes: 1 },
+        skid: { amount: 0.5, hz: 1900 },
+    },
+    scooter: {
+        label: 'Scooter (two-stroke)', family: 'motorcycle', level: 0.54, cylinders: 1, layout: 'single',
+        powertrain: { kind: 'spool', idleRpm: 1700, redlineRpm: 8200, topSpeed: 16, spoolUp: 0.16, spoolDown: 0.28 },
+        combustion: { strokes: 2, pipeHz: 210, pulseMs: 0.5, dark: 900, bright: 4300, formantHz: 760, formant: 0.9, rasp: 0.9, intake: 0.4, intakeHz: 900, roughness: 0.07, unevenness: 0, drive: 1.2 },
+        air: { wind: 0.25, tyres: 0.08 },
+    },
     motorcycleVTwin: {
-        label: 'V-twin cruiser', family: 'motorcycle', level: 0.29, cylinders: 2, layout: 'vtwin',
+        label: 'V-twin cruiser', family: 'motorcycle', level: 0.27, cylinders: 2, layout: 'vtwin',
         powertrain: { kind: 'geared', idleRpm: 780, redlineRpm: 5400, topSpeed: 50, gears: 5, shiftTime: 0.2 },
         combustion: { pipeHz: 66, pulseMs: 1.5, dark: 420, bright: 2730, formantHz: 165, formant: 0.9, rasp: 0.8, drive: 1.5, bankGain: 0.85, bankPitch: 1.08, roughness: 0.05, pops: 0.8 },
         air: { wind: 0.35, tyres: 0.12 },
     },
     sportBike: {
-        label: 'Sport motorcycle', family: 'motorcycle', level: 0.22, cylinders: 4, layout: 'inline',
+        label: 'Sport motorcycle', family: 'motorcycle', level: 0.20, cylinders: 4, layout: 'inline',
         powertrain: { kind: 'geared', idleRpm: 1300, redlineRpm: 13500, topSpeed: 78, gears: 6, shiftTime: 0.07, spoolUp: 0.05, spoolDown: 0.09 },
         combustion: { pipeHz: 150, pulseMs: 0.4, dark: 1040, bright: 6760, formantHz: 820, formant: 0.7, rasp: 0.7, intake: 0.9, intakeHz: 880, drive: 1.1, pops: 0.5 },
         air: { wind: 0.4, tyres: 0.1 },
@@ -233,14 +267,14 @@ const PRESETS = definePresets({
     },
     // --- Water ---------------------------------------------------------------
     speedboat: {
-        label: 'Speedboat (outboard)', family: 'boat', level: 0.27, cylinders: 6, layout: 'v',
+        label: 'Speedboat (outboard)', family: 'boat', level: 0.26, cylinders: 6, layout: 'v',
         powertrain: { kind: 'spool', idleRpm: 750, redlineRpm: 6200, topSpeed: 28, spoolUp: 0.22, spoolDown: 0.35, slip: 0.4 },
         combustion: { pipeHz: 105, pulseMs: 0.9, dark: 370, bright: 1950, formantHz: 300, formant: 0.8, rasp: 0.9, roughness: 0.06, bankGain: 0.75 },
         water: { wash: 0.6, slap: 1.3, slapRate: 4.5, churn: 0.45, blades: 3, ratio: 0.5 },
         air: { wind: 0.25 },
     },
     ship: {
-        label: 'Ship (slow diesel)', family: 'ship', level: 0.53, cylinders: 8, layout: 'inline',
+        label: 'Ship (slow diesel)', family: 'ship', level: 0.52, cylinders: 8, layout: 'inline',
         powertrain: { kind: 'spool', idleRpm: 190, redlineRpm: 520, topSpeed: 14, spoolUp: 1.8, spoolDown: 2.4, slip: 0.15 },
         combustion: { pipeHz: 21, pulseMs: 4.5, dark: 180, bright: 420, formantHz: 58, formant: 1.2, rasp: 0.35, clatter: 0.12, clatterHz: 520, intake: 0, drive: 1.2, unevenness: 0.14, limiter: false },
         water: { wash: 0.5, slap: 0.4, slapRate: 0.7, churn: 0.7, blades: 4, ratio: 0.35 },
@@ -372,6 +406,9 @@ export const resolveVehicleSound = (input: unknown): VehicleSoundParams => {
     if (base.jet) params.jet = { ...base.jet, fan: base.jet.fan * (o.whine ?? 1), hiss: base.jet.hiss * brightness, size, pitch };
     if (base.water) params.water = { ...base.water, size };
     if (base.space) params.space = { ...base.space, shimmer: base.space.shimmer * brightness, size, pitch };
+    // Whatever rolls on tyres can also slide on them; heavier vehicles squeal lower.
+    if (base.air?.tyres) params.skid = { amount: 1, hz: 880, ...base.skid };
+    if (params.skid) params.skid.hz /= Math.sqrt(size);
     params.air = {
         wind: 0, tyres: 0, ...base.air,
         airBrakes: o.airBrakes === undefined ? base.air?.airBrakes ?? 0 : Number(o.airBrakes),

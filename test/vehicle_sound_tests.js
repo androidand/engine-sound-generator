@@ -26,7 +26,8 @@ const pitchOrder = (id) => {
    if (p.jet) return p.jet.fanBlades;
    if (p.space) return 0.5;
    if (p.tones && !p.combustion) return 8;
-   return id === 'motorcycleVTwin' ? 1 : p.combustion.times.length / 2;
+   // A two-stroke fires once per turn, a four-stroke every other turn.
+   return id === 'motorcycleVTwin' ? 1 : p.combustion.times.length / (p.combustion.strokes === 2 ? 1 : 2);
 };
 
 describe('every vehicle sound', () => {
@@ -244,6 +245,35 @@ describe('powertrains', () => {
 
 describe('details', () => {
    const share = (x, lo, hi) => bandPower(spectrum(x), lo, hi) / bandPower(spectrum(x), 20, 20000);
+
+   it('squeal when the tyres slide, only on the ground, and only on vehicles with tyres', () => {
+      const level = (id, extra) => {
+         const s = spectrum(render(steady(id), { throttle: 0.3, speed: 12, rpm: 1500, ...extra }, { seconds: 1, skip: 1 }).x);
+         return 10 * Math.log10(bandPower(s, 600, 1600));
+      };
+      const rolling = level('truck', { slip: 0 });
+      assert.ok(level('truck', { slip: 1 }) > rolling + 8, `${level('truck', { slip: 1 }).toFixed(1)} against ${rolling.toFixed(1)} dB`);
+      assert.ok(level('truck', { slip: 1, airborne: 1 }) < rolling + 2);
+      assert.equal(params('speedboat').skid, undefined);
+      assert.ok(params('sportBike').skid.hz > params('tractor').skid.hz);
+   });
+
+   it('blip the throttle shifting down and cut it shifting up', () => {
+      const loads = (from, to) => render('v8', (t) => ({ throttle: 0.3, speed: 20, gear: t < 0.5 ? from : to, rpm: 3500 }), { seconds: 1, skip: 1 })
+         .states.filter(({ t }) => t > 0.55 && t < 0.62).map(({ load }) => load);
+      assert.ok(Math.min(...loads(3, 2)) > 0.45);
+      assert.ok(Math.max(...loads(2, 3)) < 0.15);
+   });
+
+   it('rev a truck and a tractor more slowly than a car, and a race car fastest', () => {
+      const seconds = (id) => {
+         const { idleRpm, redlineRpm } = params(id).powertrain;
+         const { states } = render(id, (t) => ({ throttle: t < 0 ? 0 : 1, airborne: 1 }), { seconds: 3, skip: 1 });
+         return states.find(({ rpm }) => rpm > idleRpm + 0.8 * (redlineRpm - idleRpm)).t;
+      };
+      const [race, car, truck, tractor] = ['raceCar', 'inline4', 'truck', 'tractor'].map(seconds);
+      assert.ok(race < car && car * 1.8 < truck && truck < tractor, [race, car, truck, tractor].map((s) => s.toFixed(2)).join(' '));
+   });
 
    it('beep only when a truck reverses', () => {
       const at = (reverse) => share(render('truck', { reverse, speed: 1 }, { seconds: 2, skip: 1 }).x, 1130, 1170);

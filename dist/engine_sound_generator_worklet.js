@@ -388,12 +388,12 @@ class Powertrain {
       this.cooldown = 0;
       this.throttle = 0; this.slowThrottle = 0;
       this.speed = 0; this.airborne = 0; this.climb = 0; this.load = 0; this.brake = 0; this.bend = 1;
-      this.lastGear = 0;
+      this.lastGear = 0; this.slip = 0; this.blip = 0;
       this.tops = [];
       for (let g = 1; g <= p.gears; g++) this.tops.push(p.topSpeed * (g / p.gears) ** 0.75);
       this.out = {
          rpm0: this.rpm, rpm1: this.rpm, frac: 0, load: 0, throttle: 0, speed: 0, speedFrac: 0,
-         airborne: 0, climb: 0, overrun: 0, shift: 0, bend0: 1, bend1: 1, brake: 0, reverse: 0,
+         airborne: 0, climb: 0, overrun: 0, shift: 0, bend0: 1, bend1: 1, brake: 0, reverse: 0, slip: 0,
       };
    }
 
@@ -406,6 +406,7 @@ class Powertrain {
       this.airborne += (clamp(c.airborne, 0, 1) - this.airborne) * approach(0.06, dt);
       this.climb += (clamp(c.climb, -1, 1) - this.climb) * approach(0.25, dt);
       this.brake += (clamp(c.brake, 0, 1) - this.brake) * approach(0.04, dt);
+      this.slip += (clamp(c.slip, 0, 1) - this.slip) * approach(0.05, dt);
       out.bend0 = this.bend;
       this.bend += (clamp(c.doppler, 0.5, 2) - this.bend) * approach(0.05, dt);
       out.bend1 = this.bend;
@@ -418,7 +419,7 @@ class Powertrain {
          target = Math.min(c.rpm, p.redlineRpm * 1.1);
          tau = 0.03;
          if (c.gear > 0) {
-            if (this.lastGear > 0 && c.gear !== this.lastGear) this.shiftLeft = p.shiftTime;
+            if (this.lastGear > 0 && c.gear !== this.lastGear) this.shift(c.gear < this.lastGear);
             this.gear = c.gear - 1;
          }
       } else if (p.kind === 'geared') {
@@ -437,6 +438,7 @@ class Powertrain {
       }
       this.lastGear = c.gear;
       this.shiftLeft = Math.max(0, this.shiftLeft - dt);
+      this.blip = Math.max(0, this.blip - dt);
       this.cooldown = Math.max(0, this.cooldown - dt);
 
       out.rpm0 = this.rpm;
@@ -447,7 +449,9 @@ class Powertrain {
       let load = thr * (1 + 0.25 * this.climb);
       if (p.slip > 0) load *= 1 - 0.6 * this.airborne;
       if (c.load >= 0) load = c.load;
-      if (this.shiftLeft > 0) load *= 0.12;
+      // Shifting up, the clutch cuts the drive. Shifting down, the throttle blips to match the revs.
+      if (this.blip > 0) load = Math.max(load, 0.55);
+      else if (this.shiftLeft > 0) load *= 0.12;
       this.load += (clamp(load, 0, 1) - this.load) * approach(0.012, dt);
       out.load = this.load;
       out.throttle = thr;
@@ -459,21 +463,30 @@ class Powertrain {
       out.shift = this.shiftLeft > 0 ? 1 : 0;
       out.brake = this.brake;
       out.reverse = c.reverse > 0.5 ? 1 : 0;
+      out.slip = this.slip * (1 - this.airborne);
       return out;
+   }
+
+   shift(down) {
+      this.shiftLeft = this.p.shiftTime;
+      this.cooldown = this.p.shiftTime + 0.35;
+      this.blip = down ? Math.min(0.14, this.p.shiftTime) : 0;
    }
 
    geared(thr, dt, span) {
       const p = this.p, last = this.tops.length - 1;
       if (this.airborne > 0.5) return p.idleRpm + thr * span;
-      let rolling = this.speed / this.tops[this.gear] * p.redlineRpm;
+      // Driven wheels that spin let the engine run ahead of the road.
+      const spin = 1 + 0.35 * this.slip * thr;
+      let rolling = this.speed * spin / this.tops[this.gear] * p.redlineRpm;
+      const from = this.gear;
       if (this.cooldown <= 0) {
          const slow = this.slowThrottle;
          if (this.gear < last && rolling > p.redlineRpm * (0.5 + 0.45 * slow)) this.gear++;
          else if (this.gear > 0 && rolling < p.redlineRpm * (0.22 + 0.2 * slow)) this.gear--;
          else { return this.launch(rolling, thr, span); }
-         this.shiftLeft = p.shiftTime;
-         this.cooldown = p.shiftTime + 0.35;
-         rolling = this.speed / this.tops[this.gear] * p.redlineRpm;
+         this.shift(this.gear < from);
+         rolling = this.speed * spin / this.tops[this.gear] * p.redlineRpm;
       }
       return this.launch(rolling, thr, span);
    }
@@ -556,7 +569,7 @@ class Combustion {
       const cutoff = p.dark * Math.pow(p.bright / p.dark, open);
       const lp = 1 - Math.exp(-2 * Math.PI * Math.min(cutoff, this.sr * 0.4) / this.sr);
       // Few firings per second carry little energy; an engine near you still sounds loud at idle.
-      const makeup = mix(2.4, 1, Math.sqrt(Math.min(1, c.frac)));
+      const makeup = mix(3.4, 1, Math.sqrt(Math.min(1, c.frac)));
       const goal = [
          lp,
          p.rasp * (0.25 + 0.75 * c.load),
@@ -871,6 +884,33 @@ class SpaceDrive {
    }
 }
 
+/** Tyres that slide: two unsteady squeals over a scrub of rubber. */
+class Skid {
+   constructor(p, sampleRate, random) {
+      this.p = p; this.sr = sampleRate; this.random = random;
+      this.a = 0; this.b = 0; this.wander = 0; this.squeal = 0; this.scrub = 0;
+      this.filter = new Filter(sampleRate, 520, 0.6);
+   }
+   add(out, n, c, noise) {
+      const p = this.p, dt = n / this.sr;
+      this.wander += (this.random.next() - this.wander) * approach(0.03, dt);
+      const slip = c.slip * Math.min(1, c.speed / 4 + 0.6 * c.load);
+      // Rubber first scrubs and starts to sing only once it really slides.
+      const squeal = p.amount * 0.3 * ramp(slip, 0.25, 0.8), scrub = p.amount * 0.5 * slip;
+      if (squeal + scrub + this.squeal + this.scrub < 1e-5) return;
+      const hz = p.hz * (0.86 + 0.2 * slip + 0.1 * this.wander);
+      const incA = hz * c.bend1 / this.sr, incB = incA * 1.413;
+      for (let i = 0; i < n; i++) {
+         const t = i / n, x = noise[i];
+         this.a += incA * (1 + 0.25 * x); if (this.a >= 1) this.a -= 1;
+         this.b += incB * (1 - 0.25 * x); if (this.b >= 1) this.b -= 1;
+         out[i] += mix(this.squeal, squeal, t) * softClip(1.6 * sine(this.a) + 0.8 * sine(this.b)) * (0.75 + 0.25 * x)
+            + mix(this.scrub, scrub, t) * this.filter.run(x);
+      }
+      this.squeal = squeal; this.scrub = scrub;
+   }
+}
+
 /** Air rushing past, tyre roar, truck air brakes and the reversing beeper. */
 class Air {
    constructor(p, sampleRate) {
@@ -908,7 +948,7 @@ class Air {
 
 const LAYERS = [
    ['combustion', Combustion], ['turbo', Turbo], ['tones', Tones], ['propeller', Propeller],
-   ['rotor', Rotor], ['jet', Jet], ['water', Water], ['space', SpaceDrive], ['air', Air],
+   ['rotor', Rotor], ['jet', Jet], ['water', Water], ['space', SpaceDrive], ['skid', Skid], ['air', Air],
 ];
 /** Layers a distant traffic voice does without. */
 const FULL_ONLY = new Set(['turbo', 'air']);
@@ -937,7 +977,7 @@ class VehicleVoice {
 }
 
 const DEFAULT_CONTROLS = {
-   throttle: 0, load: -1, rpm: -1, gear: 0, speed: 0, airborne: 0, climb: 0, brake: 0, reverse: 0, doppler: 1, gain: 1,
+   throttle: 0, load: -1, rpm: -1, gear: 0, speed: 0, airborne: 0, climb: 0, brake: 0, reverse: 0, slip: 0, doppler: 1, gain: 1,
 };
 
 /**
@@ -969,7 +1009,7 @@ class VehicleSoundEngine {
       const frac = clamp((from.rpm - from.p.idleRpm) / (from.p.redlineRpm - from.p.idleRpm), 0, 1);
       to.rpm = to.p.idleRpm + frac * (to.p.redlineRpm - to.p.idleRpm);
       to.gear = Math.min(from.gear, to.tops.length - 1);
-      for (const key of ['throttle', 'slowThrottle', 'speed', 'airborne', 'climb', 'load', 'brake', 'bend', 'lastGear']) to[key] = from[key];
+      for (const key of ['throttle', 'slowThrottle', 'speed', 'airborne', 'climb', 'load', 'brake', 'slip', 'bend', 'lastGear']) to[key] = from[key];
       // Nothing to fade from while silent: a reused traffic voice must not start as the previous vehicle.
       this.old = this.gain === 0 ? null : this.voice;
       this.voice = next;

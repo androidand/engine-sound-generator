@@ -23,6 +23,8 @@ export type VehicleSoundControls = {
     brake: number;
     /** 0 or 1. */
     reverse: number;
+    /** 0…1. How much the tyres slide: a skid, a spin or a burnout. */
+    slip: number;
     /** Real rpm if the game simulates it; -1 lets the built-in powertrain decide. */
     rpm: number;
     /** 1-based gear that goes with `rpm`, so shifts are heard; 0 if unknown. */

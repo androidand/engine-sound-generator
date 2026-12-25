@@ -26,6 +26,9 @@
       "types": "./dist/engine_sound_generator/vehicle_settings.d.ts",
       "default": "./dist/engine_sound_generator/vehicle_settings.js"
     },
+    "./vehicle-worklet": {
+      "default": "./dist/engine_sound_generator/vehicle_sound_worklet.js"
+    },
     "./worklet": {
       "default": "./dist/engine_sound_generator/engine_sound_generator_worklet.js"
     }

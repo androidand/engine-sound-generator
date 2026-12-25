@@ -68,6 +68,7 @@
          <label class="check"><input type="checkbox" id="airborne">In the air</label>
          <label class="check"><input type="checkbox" id="brake">Brake</label>
          <label class="check"><input type="checkbox" id="reverse">Reverse</label>
+         <label class="check"><input type="checkbox" id="slide">Slide</label>
          <label class="check"><input type="checkbox" id="lite">Cheaper traffic voice</label>
       </section>
       <section>
@@ -85,7 +86,7 @@ import { createVehicleSound } from '../../dist/engine_sound_generator/vehicle_so
 import { VEHICLE_SOUND_PRESETS, OVERRIDE_LIMITS, resolveVehicleSound } from '../../dist/engine_sound_generator/vehicle_settings.js';
 
 const $ = (id) => document.getElementById(id);
-const FAMILY_NAMES = { car: 'Cars', racing: 'Race cars', truck: 'Trucks', motorcycle: 'Motorcycles', aircraft: 'Planes', helicopter: 'Helicopters', boat: 'Boats', ship: 'Ships', spaceship: 'Spaceships' };
+const FAMILY_NAMES = { car: 'Cars', racing: 'Race cars', truck: 'Trucks', train: 'Trains', motorcycle: 'Motorcycles', aircraft: 'Planes', helicopter: 'Helicopters', boat: 'Boats', ship: 'Ships', spaceship: 'Spaceships' };
 /** Which own settings make sense, by the parts a preset is made of. */
 const OVERRIDE_FIELDS = [
    ['size', 'Size', 0.05, () => 1], ['pitch', 'Pitch', 0.01, () => 1], ['brightness', 'Brightness', 0.05, () => 1],
@@ -263,7 +264,7 @@ const frame = (now) => {
    set('speed', speed);
    $('kmh').textContent = Math.round(speed * 3.6);
    if (sound) {
-      sound.update({ throttle: input.throttle, speed, airborne: Number(input.airborne), climb: input.climb, brake: Number(input.brake), reverse: Number($('reverse').checked), doppler });
+      sound.update({ throttle: input.throttle, speed, airborne: Number(input.airborne), climb: input.climb, brake: Number(input.brake), reverse: Number($('reverse').checked), slip: Number($('slide').checked), doppler });
       sound.setVolume(values.volume * near);
       panner.pan.value = side;
    }
