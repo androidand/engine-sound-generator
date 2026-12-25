@@ -226,7 +226,10 @@ class Combustion {
       this.twoBanks = p.banks.some((b) => b === 1);
       this.formants = [new Filter(sampleRate, p.formantHz, 1.6), new Filter(sampleRate, p.formantHz * 2.7, 2)];
       this.intake = new Filter(sampleRate, p.intakeHz, 1.3);
-      this.clatter = [new Filter(sampleRate, p.clatterHz, 7), new Filter(sampleRate, p.clatterHz * 1.83, 9)];
+      // Diesel knock is a dull rattle of the whole block. Sharper filters ring like a bell.
+      this.clatter = [new Filter(sampleRate, p.clatterHz, 1.8), new Filter(sampleRate, p.clatterHz * 1.83, 2.2)];
+      this.rattle = 0;
+      this.sub = new Filter(sampleRate, p.bassHz, 0.9);
       this.pulse = new Float64Array(4);
       this.carry = new Float64Array(2);
       this.knockCarry = 0;
@@ -273,7 +276,10 @@ class Combustion {
       const g = this.g ?? goal, step = goal.map((v, i) => (v - g[i]) / n);
       let [lpNow, rasp, intake, drive] = g;
       this.g = goal;
-      const clatterGain = p.clatter * (1 - 0.45 * c.load) * unit * 0.2;
+      // Knock needs fuel: plenty at idle, hardly any when the engine is driven by the wheels.
+      const fuel = 1 - 0.8 * (1 - c.load) * ramp(c.frac, 0.08, 0.35);
+      const clatterGain = p.clatter * fuel * (1 - 0.45 * c.load) * 1.5;
+      const rattleDecay = Math.exp(-1 / (Math.min(0.004, 0.25 * gap) * this.sr));
       const dcCoef = 2 * Math.PI * 18 / this.sr;
       const popDecay = Math.exp(-1 / (0.012 * this.sr));
       const pulse = this.pulse, carry = this.carry;
@@ -318,8 +324,14 @@ class Combustion {
          let body = this.low2 + p.formant * form1.run(mixd);
          if (!this.lite) body += 0.5 * p.formant * form2.run(mixd);
          let s = softClip(body * drive);
+         // Past the clipping, so that the weight of the engine stays when it works hard.
+         if (p.bass > 0) { this.sub.run(mixd); s += p.bass * softClip(this.sub.low); }
          if (intake > 1e-4 && !this.lite) s += intake * this.intake.run(both - 0.4 + raw * (0.15 + 0.5 * both));
-         if (clatterGain > 0) s += knock1.run(knock) + 0.6 * knock2.run(knock);
+         if (clatterGain > 0) {
+            this.rattle = this.rattle * rattleDecay + knock;
+            const x = this.rattle * (0.35 + raw);
+            s += knock1.run(x) + 0.4 * knock2.run(x);
+         }
          out[i] += s * makeup;
          lpNow += step[0]; rasp += step[1]; intake += step[2]; drive += step[3];
       }
@@ -626,6 +638,7 @@ class Air {
       this.wind = new Filter(sampleRate, 500, 0.5);
       this.tyre = new Filter(sampleRate, 180, 0.7);
       this.valve = new Filter(sampleRate, 4200, 0.7);
+      this.dull = p.dullHz > 0 ? new Filter(sampleRate, p.dullHz, 0.6) : null;
       this.g = [0, 0, 0, 0];
       this.held = 0; this.puff = 0; this.clock = 0; this.tone = 0;
    }
@@ -644,6 +657,7 @@ class Air {
          const t = i / n, x = noise[i];
          let s = mix(this.g[0], goal[0], t) * this.wind.run(x);
          if (p.tyres > 0) s += mix(this.g[1], goal[1], t) * this.tyre.run(x);
+         if (this.dull) { this.dull.run(s); s = this.dull.low; }
          if (loud) {
             this.tone += inc; if (this.tone >= 1) this.tone -= 1;
             s += mix(this.g[2], goal[2], t) * this.valve.run(x) + mix(this.g[3], goal[3], t) * sine(this.tone);

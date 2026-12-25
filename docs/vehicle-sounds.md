@@ -37,7 +37,7 @@ ranges.
 
 | Vehicle | Sources |
 |---|---|
-| Piston engines | One pressure pulse per firing at its true crank angle, two exhaust banks with their own pipes, muffler, intake, optional diesel knock, turbo (heard while its boost builds, not while it holds), afterfire and rev limiter |
+| Piston engines | One pressure pulse per firing at its true crank angle, two exhaust banks with their own pipes, muffler, intake, optional extra bass for big engines, diesel knock that follows the fuel, turbo (heard while its boost builds, not while it holds), afterfire and rev limiter |
 | Electric | Tones at multiples of motor speed, gear whine |
 | Propeller plane | Flat-six plus blade tone that sharpens with tip speed |
 | Helicopter | Rotor thump and chop at blade rate, blade slap, tail rotor, turbine whine |
@@ -62,15 +62,15 @@ Full throttle at 60 % of top speed. "Order" is the multiple of shaft speed.
 | v6 | 5530 | 3 (73%), 6 (11%), 4.5 (5%) | 396 Hz | 0.05 | -16.8 dB | 0.36 | 17.0 dB louder, spectrum 6.8 dB |
 | v8 | 5457 | 4 (55%), 1.5 (16%), 8 (10%) | 426 Hz | 0.06 | -16.9 dB | 0.37 | 12.9 dB louder, spectrum 9.2 dB |
 | v12 | 6831 | 6 (80%), 12 (12%), 18 (3%) | 913 Hz | 0.04 | -19.2 dB | 0.29 | 19.9 dB louder, spectrum 7.3 dB |
-| flat6 | 6669 | 3 (71%), 6 (13%), 9 (6%) | 590 Hz | 0.06 | -16.2 dB | 0.48 | 17.0 dB louder, spectrum 4.2 dB |
-| dieselCar | 3741 | 4 (65%), 2 (24%), 6 (4%) | 276 Hz | 0.08 | -15.7 dB | 0.50 | 12.1 dB louder, spectrum 9.3 dB |
+| flat6 | 6669 | 3 (71%), 6 (13%), 9 (6%) | 596 Hz | 0.06 | -16.1 dB | 0.48 | 17.0 dB louder, spectrum 4.1 dB |
+| dieselCar | 3741 | 4 (67%), 2 (21%), 6 (4%) | 271 Hz | 0.08 | -16.0 dB | 0.46 | 15.1 dB louder, spectrum 4.6 dB |
 | electric | 8400 | 2 (93%), 8 (6%), 12 (1%) | 386 Hz | 0.03 | -17.8 dB | 0.25 | 6.0 dB louder, spectrum 5.5 dB |
 | raceCar | 11970 | 5 (77%), 10 (13%), 15 (6%) | 1627 Hz | 0.04 | -16.5 dB | 0.28 | 9.7 dB louder, spectrum 13.0 dB |
 | stockCar | 6849 | 4 (77%), 8 (5%), 12 (4%) | 639 Hz | 0.06 | -16.8 dB | 0.25 | 7.6 dB louder, spectrum 9.3 dB |
-| truck | 1963 | 3 (48%), 9 (27%), 6 (21%) | 200 Hz | 0.05 | -13.9 dB | 0.58 | 12.4 dB louder, spectrum 8.7 dB |
-| bus | 1861 | 3 (51%), 6 (34%), 15 (7%) | 185 Hz | 0.05 | -17.3 dB | 0.43 | 13.3 dB louder, spectrum 8.8 dB |
-| tractor | 1545 | 6 (27%), 1.5 (25%), 3 (20%) | 144 Hz | 0.30 | -18.9 dB | 0.51 | 11.3 dB louder, spectrum 8.2 dB |
-| locomotive | 993 | 6 (51%), 5.5 (24%), 9 (5%) | 134 Hz | 0.10 | -17.7 dB | 0.36 | 11.9 dB louder, spectrum 7.0 dB |
+| truck | 1622 | 6 (24%), 3 (22%), 12 (14%) | 299 Hz | 0.14 | -16.7 dB | 0.46 | 11.7 dB louder, spectrum 10.3 dB |
+| bus | 1861 | 6 (57%), 9 (17%), 3 (16%) | 240 Hz | 0.05 | -16.3 dB | 0.39 | 10.8 dB louder, spectrum 8.5 dB |
+| tractor | 1545 | 1.5 (35%), 6 (24%), 3 (16%) | 144 Hz | 0.29 | -18.9 dB | 0.50 | 13.0 dB louder, spectrum 5.5 dB |
+| locomotive | 993 | 6 (48%), 5.5 (23%), 12 (5%) | 140 Hz | 0.10 | -17.8 dB | 0.35 | 12.6 dB louder, spectrum 9.9 dB |
 | scooter | 8200 | 1 (24%), 4 (16%), 2 (15%) | 715 Hz | 0.58 | -17.3 dB | 0.70 | 11.7 dB louder, spectrum 5.8 dB |
 | motorcycleVTwin | 4753 | 2.5 (50%), 1 (32%), 2 (6%) | 210 Hz | 0.14 | -17.2 dB | 0.42 | 7.6 dB louder, spectrum 8.1 dB |
 | sportBike | 10979 | 4 (74%), 2 (14%), 6 (7%) | 832 Hz | 0.05 | -16.0 dB | 0.39 | 13.1 dB louder, spectrum 14.6 dB |
@@ -79,7 +79,7 @@ Full throttle at 60 % of top speed. "Order" is the multiple of shaft speed.
 | jet | 9600 | 0.5 (20%), 15 (9%), 1 (6%) | 2727 Hz | 0.11 | -17.8 dB | 0.41 | 5.7 dB louder, spectrum 2.6 dB |
 | airliner | 3828 | 21.5 (45%), 22 (23%), 21 (6%) | 1889 Hz | 0.06 | -17.9 dB | 0.35 | 0.6 dB louder, spectrum 4.6 dB |
 | speedboat | 5328 | 3 (63%), 6 (23%), 9 (6%) | 501 Hz | 0.07 | -17.9 dB | 0.39 | 14.9 dB louder, spectrum 7.8 dB |
-| ship | 489 | 8 (29%), 7.5 (29%), 8.5 (19%) | 85 Hz | 0.19 | -16.9 dB | 0.73 | 11.4 dB louder, spectrum 5.1 dB |
+| ship | 489 | 8 (28%), 7.5 (28%), 8.5 (19%) | 93 Hz | 0.19 | -16.2 dB | 0.84 | 12.3 dB louder, spectrum 4.5 dB |
 | spaceship | 10500 | 0.5 (48%), 1 (19%), 2 (12%) | 543 Hz | 0.14 | -17.5 dB | 0.49 | 2.7 dB louder, spectrum 4.8 dB |
 
 ### Difference between presets
@@ -87,30 +87,30 @@ Full throttle at 60 % of top speed. "Order" is the multiple of shaft speed.
 RMS difference of third-octave spectra. The original presets differed by 0.8 to 2.4 dB.
 
 ```text
-inline4          hotHatch 8.1  v12 9.7  sportBike 10.4
+inline4          hotHatch 8.1  bus 9.4  v12 9.7
 hotHatch         scooter 6.9  inline4 8.1  v8 8.1
-twin             motorcycleVTwin 8.4  flat6 9.0  scooter 9.4
-v6               dieselCar 4.7  speedboat 5.4  v8 7.6
+twin             motorcycleVTwin 8.4  flat6 9.0  truck 9.2
+v6               speedboat 5.4  dieselCar 5.9  v8 7.6
 v8               v6 7.6  hotHatch 8.1  speedboat 8.4
 v12              flat6 6.7  raceCar 7.8  inline4 9.7
 flat6            stockCar 6.6  v12 6.7  speedboat 8.3
-dieselCar        v6 4.7  speedboat 7.7  v8 9.0
-electric         speedboat 9.2  v6 9.3  dieselCar 10.1
-raceCar          v12 7.8  sportBike 8.7  flat6 9.4
+dieselCar        v6 5.9  speedboat 9.3  v8 9.4
+electric         speedboat 9.2  v6 9.3  flat6 10.2
+raceCar          v12 7.8  sportBike 8.7  flat6 9.3
 stockCar         flat6 6.6  speedboat 7.6  scooter 8.6
-truck            bus 6.2  locomotive 8.0  ship 10.7
-bus              truck 6.2  locomotive 8.0  motorcycleVTwin 10.9
-tractor          motorcycleVTwin 8.3  locomotive 10.4  helicopter 11.2
-locomotive       truck 8.0  bus 8.0  tractor 10.4
+truck            tractor 6.4  motorcycleVTwin 6.8  twin 9.2
+bus              locomotive 9.1  inline4 9.4  speedboat 10.1
+tractor          truck 6.4  motorcycleVTwin 8.3  locomotive 10.4
+locomotive       bus 9.1  tractor 10.4  ship 11.0
 scooter          speedboat 6.3  hotHatch 6.9  propPlane 7.8
-motorcycleVTwin  tractor 8.3  twin 8.4  hotHatch 9.7
+motorcycleVTwin  truck 6.8  tractor 8.3  twin 8.4
 sportBike        raceCar 8.7  v12 9.8  inline4 10.4
 propPlane        scooter 7.8  speedboat 7.8  twin 9.6
-helicopter       jet 10.3  airliner 10.7  tractor 11.2
+helicopter       jet 10.3  airliner 10.7  tractor 10.7
 jet              airliner 6.4  helicopter 10.3  scooter 12.4
 airliner         jet 6.4  scooter 9.3  stockCar 9.4
 speedboat        v6 5.4  scooter 6.3  stockCar 7.6
-ship             locomotive 10.5  truck 10.7  bus 11.4
+ship             locomotive 11.0  bus 11.8  dieselCar 11.8
 spaceship        twin 12.9  flat6 13.7  v12 14.6
 ```
 

@@ -80,6 +80,16 @@ describe('every vehicle sound', () => {
       }
    });
 
+   it('give a truck deep bass and growl, without hiss', () => {
+      for (const share of [0.45, 0.72]) {
+         const s = spectrum(render({ version: 1, preset: 'truck', overrides: { turbo: 0 } }, drive('truck', 1, share), { seconds: 2, skip: 3 }).x);
+         const all = bandPower(s, 20, 20000), part = (lo, hi) => 10 * Math.log10(bandPower(s, lo, hi) / all);
+         assert.ok(part(20, 120) > -6, `bass ${part(20, 120).toFixed(1)} dB`);
+         assert.ok(part(250, 1000) > -11, `growl ${part(250, 1000).toFixed(1)} dB`);
+         assert.ok(part(2000, 20000) < -20, `hiss ${part(2000, 20000).toFixed(1)} dB`);
+      }
+   });
+
    it('survive nonsense controls', () => {
       for (const id of ids) {
          const bad = [NaN, Infinity, -Infinity, -5, 1e30, undefined, 0];
@@ -138,12 +148,20 @@ describe('every vehicle sound', () => {
 
 describe('combustion engines', () => {
    it('put their energy on multiples of half the cylinder count', () => {
-      for (const [id, order] of [['inline4', 2], ['v6', 3], ['v12', 6], ['truck', 3], ['raceCar', 5]]) {
+      for (const [id, order] of [['inline4', 2], ['v6', 3], ['v12', 6], ['bus', 3], ['raceCar', 5]]) {
          const rpm = params(id).powertrain.redlineRpm * 0.6;
          const shares = orderShares(spectrum(render(steady(id), { throttle: 1, rpm }, { seconds: 2, skip: 1 }).x), rpm, order * 4);
          const held = shares[order] + shares[order * 2] + shares[order * 3] + shares[order * 4];
          assert.ok(held > 0.75, `${id}: multiples of order ${order} hold ${(held * 100).toFixed(0)}%`);
       }
+   });
+
+   it('beat at half the firing rate in a truck, whose manifolds take three cylinders each', () => {
+      const rpm = params('truck').powertrain.redlineRpm * 0.6;
+      const s = orderShares(spectrum(render(steady('truck'), { throttle: 1, rpm }, { seconds: 2, skip: 1 }).x), rpm, 12);
+      const between = s[1.5] + s[4.5] + s[7.5] + s[10.5], firing = s[3] + s[6] + s[9] + s[12];
+      assert.ok(between > 0.2, `half rate holds ${(between * 100).toFixed(0)}%`);
+      assert.ok(between + firing > 0.75, `together ${((between + firing) * 100).toFixed(0)}%`);
    });
 
    it('burble on half orders only with a cross-plane V8', () => {

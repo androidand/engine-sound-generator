@@ -91,6 +91,9 @@ export type VehicleSoundParams = {
         intakeHz: number;
         clatter: number;
         clatterHz: number;
+        /** Extra weight below `bassHz`, for big engines. */
+        bass: number;
+        bassHz: number;
         roughness: number;
         unevenness: number;
         idle: number;
@@ -161,9 +164,11 @@ export type VehicleSoundParams = {
         amount: number;
         hz: number;
     };
+    /** `dullHz`: wind and tyres are only heard below it (0: no limit), as from inside a heavy cab. */
     air?: {
         wind: number;
         tyres: number;
+        dullHz: number;
         airBrakes: number;
         reverseBeep: boolean;
     };

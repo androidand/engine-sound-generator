@@ -17,7 +17,7 @@ const LAYOUTS = ['single', 'inline', 'v', 'crossplane', 'flat', 'vtwin'];
 const ENGINE = {
     strokes: 4, pitch: 1, pulseMs: 0.9, pipeHz: 60, bankPitch: 1.12, bankGain: 0.8, pipeFeedback: 0.55,
     dark: 420, bright: 2600, formantHz: 240, formant: 0.5, rasp: 0.5, drive: 0.8, intake: 0.5, intakeHz: 420,
-    clatter: 0, clatterHz: 1700, roughness: 0.02, unevenness: 0.05, idle: 0.7, overrun: 0.32, pops: 0, limiter: true,
+    clatter: 0, clatterHz: 1700, bass: 0, bassHz: 90, roughness: 0.02, unevenness: 0.05, idle: 0.7, overrun: 0.32, pops: 0, limiter: true,
 };
 const definePresets = (presets) => presets;
 const PRESETS = definePresets({
@@ -68,9 +68,9 @@ const PRESETS = definePresets({
     dieselCar: {
         label: 'Diesel car', family: 'car', level: 0.40, cylinders: 4, layout: 'inline',
         powertrain: { kind: 'geared', idleRpm: 780, redlineRpm: 4600, topSpeed: 50, gears: 6, shiftTime: 0.24 },
-        combustion: { pipeHz: 50, pulseMs: 1.2, dark: 340, bright: 1560, formantHz: 180, clatter: 0.42, clatterHz: 1650, intake: 0.2, limiter: false, unevenness: 0.09 },
+        combustion: { pipeHz: 50, pulseMs: 1.2, dark: 340, bright: 1560, formantHz: 180, bass: 0.25, bassHz: 85, clatter: 0.35, clatterHz: 1000, intake: 0.2, limiter: false, unevenness: 0.09 },
         turbo: { amount: 0.55, hz: 3600, blowOff: 0.2 },
-        air: { wind: 0.25, tyres: 0.24 },
+        air: { wind: 0.2, tyres: 0.24, dullHz: 900 },
     },
     electric: {
         label: 'Electric car', family: 'car', level: 0.42,
@@ -94,35 +94,38 @@ const PRESETS = definePresets({
     },
     // --- Trucks and motorcycles --------------------------------------------
     truck: {
-        label: 'Diesel truck', family: 'truck', level: 0.41, cylinders: 6, layout: 'inline',
-        powertrain: { kind: 'geared', idleRpm: 560, redlineRpm: 2300, topSpeed: 30, gears: 8, shiftTime: 0.38, spoolUp: 0.22, spoolDown: 0.3 },
-        combustion: { pipeHz: 27, pulseMs: 2.4, dark: 240, bright: 900, formantHz: 88, formant: 0.9, clatter: 0.36, clatterHz: 1050, intake: 0.25, intakeHz: 190, drive: 1.1, unevenness: 0.08, limiter: false },
-        turbo: { amount: 1.1, hz: 2900, lag: 0.7, blowOff: 0.5 },
-        air: { wind: 0.2, tyres: 0.45, airBrakes: 1, reverseBeep: true },
+        // Two exhaust manifolds of three cylinders each: they beat at half the firing rate, an octave down.
+        label: 'Diesel truck', family: 'truck', level: 0.25, cylinders: 6, layout: 'v',
+        powertrain: { kind: 'geared', idleRpm: 540, redlineRpm: 1900, topSpeed: 30, gears: 8, shiftTime: 0.38, spoolUp: 0.22, spoolDown: 0.3 },
+        combustion: { pipeHz: 31, pulseMs: 1.2, bankPitch: 1.16, bankGain: 0.4, dark: 380, bright: 2700, formantHz: 118, formant: 1.05, rasp: 1.1, drive: 3, idle: 0.5, bass: 2.3, bassHz: 70, clatter: 0.35, clatterHz: 620, intake: 0.8, intakeHz: 330, unevenness: 0.14, roughness: 0.03, limiter: false },
+        turbo: { amount: 1.8, hz: 2900, lag: 0.7, blowOff: 0.5 },
+        air: { wind: 0.12, tyres: 0.35, dullHz: 380, airBrakes: 1.6, reverseBeep: true },
+        skid: { amount: 1.6 },
     },
     bus: {
-        label: 'City bus', family: 'truck', level: 0.31, cylinders: 6, layout: 'inline',
+        label: 'City bus', family: 'truck', level: 0.21, cylinders: 6, layout: 'inline',
         powertrain: { kind: 'geared', idleRpm: 620, redlineRpm: 2500, topSpeed: 24, gears: 4, shiftTime: 0.5, spoolUp: 0.3, spoolDown: 0.4 },
-        combustion: { pipeHz: 36, pulseMs: 2, dark: 300, bright: 1150, formantHz: 125, formant: 1, clatter: 0.2, clatterHz: 1350, intake: 0.35, intakeHz: 260, unevenness: 0.05, limiter: false },
-        turbo: { amount: 0.8, hz: 3400, lag: 0.55, blowOff: 0.25 },
-        tones: { list: [{ order: 520, gain: 0.07, load: 0.5, bySpeed: true, steady: 0.3 }, { order: 1040, gain: 0.03, load: 0.5, bySpeed: true, steady: 0.3 }] },
-        air: { wind: 0.2, tyres: 0.4, airBrakes: 1.2, reverseBeep: true },
+        combustion: { pipeHz: 40, pipeFeedback: 0.3, pulseMs: 1.3, dark: 340, bright: 2200, formantHz: 165, formant: 1.2, rasp: 0.8, drive: 2.4, idle: 0.55, bass: 0.7, bassHz: 85, clatter: 0.25, clatterHz: 800, intake: 0.7, intakeHz: 380, unevenness: 0.05, limiter: false },
+        turbo: { amount: 1.18, hz: 3400, lag: 0.55, blowOff: 0.25 },
+        tones: { list: [{ order: 520, gain: 0.1, load: 0.5, bySpeed: true, steady: 0.3 }, { order: 1040, gain: 0.045, load: 0.5, bySpeed: true, steady: 0.3 }] },
+        air: { wind: 0.12, tyres: 0.35, dullHz: 480, airBrakes: 1.75, reverseBeep: true },
+        skid: { amount: 1.5 },
     },
     tractor: {
         label: 'Farm tractor', family: 'truck', level: 0.33, cylinders: 3, layout: 'inline',
         powertrain: { kind: 'geared', idleRpm: 480, redlineRpm: 1900, topSpeed: 12, gears: 3, shiftTime: 0.45, spoolUp: 0.35, spoolDown: 0.45 },
-        combustion: { pipeHz: 58, pulseMs: 2.2, dark: 260, bright: 1250, formantHz: 150, formant: 1.1, rasp: 0.9, clatter: 0.5, clatterHz: 900, intake: 0.1, drive: 1.4, roughness: 0.05, unevenness: 0.16, limiter: false },
-        air: { wind: 0.05, tyres: 0.5 },
+        combustion: { pipeHz: 58, pulseMs: 2.2, dark: 280, bright: 2100, formantHz: 150, formant: 1.1, rasp: 0.9, bass: 0.4, bassHz: 70, clatter: 0.5, clatterHz: 620, intake: 0.1, drive: 1.4, roughness: 0.05, unevenness: 0.16, limiter: false },
+        air: { wind: 0.05, tyres: 0.45, dullHz: 420 },
         skid: { amount: 0.35, hz: 420 },
     },
     // --- Trains ---------------------------------------------------------------
     locomotive: {
         label: 'Diesel locomotive', family: 'train', level: 0.29, cylinders: 12, layout: 'v',
         powertrain: { kind: 'spool', idleRpm: 300, redlineRpm: 1000, topSpeed: 35, spoolUp: 1.3, spoolDown: 1.6 },
-        combustion: { pipeHz: 30, pulseMs: 3, dark: 230, bright: 720, formantHz: 72, formant: 1.1, rasp: 0.6, clatter: 0.14, clatterHz: 800, intake: 0.2, intakeHz: 170, drive: 1.2, unevenness: 0.12, bankPitch: 1.15, limiter: false },
+        combustion: { pipeHz: 30, pulseMs: 3, dark: 260, bright: 1500, formantHz: 72, formant: 1.1, rasp: 0.6, bass: 0.5, bassHz: 60, clatter: 0.25, clatterHz: 520, intake: 0.4, intakeHz: 260, drive: 1.2, unevenness: 0.12, bankPitch: 1.15, limiter: false },
         turbo: { amount: 0.9, hz: 2400, lag: 1.1, blowOff: 0 },
         tones: { list: [{ order: 700, gain: 0.08, load: 0.7, bySpeed: true, steady: 0.3 }] },
-        air: { wind: 0.3, tyres: 0.6, airBrakes: 1 },
+        air: { wind: 0.2, tyres: 0.6, dullHz: 420, airBrakes: 1 },
         skid: { amount: 0.5, hz: 1900 },
     },
     scooter: {
@@ -180,7 +183,7 @@ const PRESETS = definePresets({
     ship: {
         label: 'Ship (slow diesel)', family: 'ship', level: 0.52, cylinders: 8, layout: 'inline',
         powertrain: { kind: 'spool', idleRpm: 190, redlineRpm: 520, topSpeed: 14, spoolUp: 1.8, spoolDown: 2.4, slip: 0.15 },
-        combustion: { pipeHz: 21, pulseMs: 4.5, dark: 180, bright: 420, formantHz: 58, formant: 1.2, rasp: 0.35, clatter: 0.12, clatterHz: 520, intake: 0, drive: 1.2, unevenness: 0.14, limiter: false },
+        combustion: { pipeHz: 21, pulseMs: 4.5, dark: 160, bright: 800, formantHz: 58, formant: 1.2, rasp: 0.35, clatter: 0.22, clatterHz: 480, intake: 0.6, intakeHz: 230, drive: 1.2, unevenness: 0.14, limiter: false },
         water: { wash: 0.5, slap: 0.4, slapRate: 0.7, churn: 0.7, blades: 4, ratio: 0.35 },
     },
     // --- Space -----------------------------------------------------------------
@@ -301,6 +304,7 @@ export const resolveVehicleSound = (input) => {
             formantHz: engine.formantHz / size,
             intakeHz: engine.intakeHz / size,
             clatterHz: engine.clatterHz / Math.sqrt(size),
+            bassHz: engine.bassHz / Math.sqrt(size),
             dark: engine.dark * brightness / Math.sqrt(size),
             bright: engine.bright * brightness / Math.sqrt(size),
             roughness: engine.roughness * (o.roughness ?? 1),
@@ -333,7 +337,7 @@ export const resolveVehicleSound = (input) => {
     if (params.skid)
         params.skid.hz /= Math.sqrt(size);
     params.air = {
-        wind: 0, tyres: 0, ...base.air,
+        wind: 0, tyres: 0, dullHz: 0, ...base.air,
         airBrakes: o.airBrakes === undefined ? base.air?.airBrakes ?? 0 : Number(o.airBrakes),
         reverseBeep: o.reverseBeep ?? base.air?.reverseBeep ?? false,
     };
