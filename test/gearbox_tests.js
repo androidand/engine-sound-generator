@@ -48,6 +48,14 @@ describe('gearbox', () => {
       assert.equal(box.gear, 1);
    });
 
+   it('only shifts down while a vehicle rolls out', () => {
+      for (const preset of ['bus', 'van', 'truck', 'inline4']) {
+         const p = powertrain(preset), { box } = accelerate(p, 14), gears = [];
+         for (let t = 0; t < 12; t += DT) if (box.step(p.topSpeed * 0.8 * Math.max(0, 1 - t / 8), 0, DT) > 0) gears.push(box.gear);
+         assert.deepEqual(gears, [], `${preset} shifts up to ${gears}`);
+      }
+   });
+
    it('is between two gears for the time a shift takes', () => {
       const box = new Gearbox(powertrain('truck'));
       box.shift(4);

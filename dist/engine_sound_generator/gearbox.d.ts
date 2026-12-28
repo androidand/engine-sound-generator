@@ -14,6 +14,8 @@ export declare class Gearbox {
     readonly shifting: boolean;
     /** Share of the redline that the wheels turn the engine at, in a gear. */
     share(speed: number, gear?: number): number;
+    /** The gear it has that comes closest. */
+    nearest(gear: number): number;
     /** Puts it in a gear. */
     shift(gear: number): void;
     /** Lets time pass, for a host that shifts by itself. */

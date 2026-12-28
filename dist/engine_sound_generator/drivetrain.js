@@ -81,7 +81,7 @@ class DrivetrainAudioModel {
             gear--;
         this._currentGear = gear + 1;
         const target = Math.min(this._redline, Math.max(this._idleRpm, rpmIn(gear)));
-        this._rpmTarget += (target - this._rpmTarget) * (1 - Math.exp(-Math.max(0, delta) * 4 / this._shiftTime));
+        this._rpmTarget += (target - this._rpmTarget) * (delta > 0 ? 1 - Math.exp(-delta * 4 / this._shiftTime) : 0);
         return { rpm: this._rpmTarget, gear };
     }
 }

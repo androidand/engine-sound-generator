@@ -85,7 +85,7 @@ class Powertrain {
       this.lastGear = 0; this.slip = 0; this.blip = 0;
       this.out = {
          rpm0: this.rpm, rpm1: this.rpm, frac: 0, load: 0, throttle: 0, speed: 0, speedFrac: 0,
-         airborne: 0, climb: 0, overrun: 0, shift: 0, bend0: 1, bend1: 1, brake: 0, reverse: 0, slip: 0,
+         airborne: 0, climb: 0, overrun: 0, shift: 0, bend0: 1, bend1: 1, brake: 0, reverse: 0, slip: 0, free: false,
       };
    }
 
@@ -111,8 +111,9 @@ class Powertrain {
          tau = 0.03;
          this.box.wait(dt);
          if (c.gear > 0) {
-            if (this.lastGear > 0 && c.gear !== this.lastGear) this.shift(c.gear);
-            else this.box.gear = c.gear;
+            const own = this.box.nearest(c.gear);
+            if (this.lastGear > 0 && c.gear !== this.lastGear) this.shift(own);
+            else this.box.gear = own;
          }
       } else if (p.kind === 'geared') {
          target = this.geared(c, dt, span);
@@ -148,6 +149,8 @@ class Powertrain {
       out.speed = this.speed;
       out.speedFrac = Math.min(1.3, speedFrac);
       out.airborne = this.airborne;
+      // Only revs that the road does not hold back run into the limiter: flat out in top gear is no reason to stutter.
+      out.free = c.rpm >= 0 || this.airborne > 0.5;
       out.climb = this.climb;
       out.overrun = (1 - this.load) * ramp(out.frac, 0.25, 0.5);
       out.shift = this.box.shifting ? 1 : 0;
@@ -167,14 +170,18 @@ class Powertrain {
       const { p, box } = this, thr = this.throttle;
       // Driven wheels that spin let the engine run ahead of the road.
       const speed = this.speed * (1 + 0.35 * this.slip * thr);
-      const own = c.gear > 0 ? Math.min(box.tops.length, Math.round(c.gear)) : 0;
+      const own = c.gear > 0 ? box.nearest(c.gear) : 0;
       if (own > 0) {
          box.wait(dt);
          // The first gear it hears of is no shift.
          if (this.lastGear > 0 && own !== box.gear) this.shift(own);
          else box.gear = own;
       }
-      if (this.airborne > 0.5) return p.idleRpm + thr * span;
+      if (this.airborne > 0.5) {
+         // A shift that began on the ground ends in the air.
+         if (own === 0) box.wait(dt);
+         return p.idleRpm + thr * span;
+      }
       if (own === 0 && box.step(speed, c.throttle, dt) < 0) this.blip = Math.min(0.14, p.shiftTime);
       return this.launch(box.share(speed) * p.redlineRpm, thr, span);
    }
@@ -240,7 +247,7 @@ class Combustion {
       const inc0 = c.rpm0 * c.bend0 * p.pitch * (1 + this.wander) / perCycle / this.sr;
       const inc1 = c.rpm1 * c.bend1 * p.pitch * (1 + this.wander) / perCycle / this.sr;
 
-      if (p.limiter && c.frac > 0.985 && c.load > 0.7 && this.cutLeft <= -0.05) this.cutLeft = 0.045;
+      if (p.limiter && c.free && c.frac > 0.985 && c.load > 0.7 && this.cutLeft <= -0.05) this.cutLeft = 0.045;
       this.cutLeft -= dt;
       const cut = this.cutLeft > 0 ? 0.15 : 1;
       const breath = 0.75 + 0.25 * Math.min(1, c.frac);

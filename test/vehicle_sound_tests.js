@@ -234,6 +234,22 @@ describe('powertrains', () => {
       assert.ok(states.at(-1).load > 0.95);
    });
 
+   it('pull steadily at top speed, and hit the limiter only when nothing holds the revs back', () => {
+      const unevenness = (preset, controls) => {
+         const { x } = render(steady(preset), { throttle: 1, speed: params(preset).powertrain.topSpeed, ...controls }, { seconds: 1.5, skip: 6 });
+         const n = Math.round(SR * 0.02), levels = Array.from({ length: Math.floor(x.length / n) }, (_, i) => rms(x.subarray(i * n, (i + 1) * n)));
+         return Math.min(...levels) / Math.max(...levels);
+      };
+      for (const preset of ['inline4', 'v12', 'scooter']) assert.ok(unevenness(preset) > 0.6, `${preset} ${unevenness(preset)}`);
+      assert.ok(unevenness('inline4', { airborne: 1 }) < 0.6, String(unevenness('inline4', { airborne: 1 })));
+   });
+
+   it('stay in a gear they have, whatever the game says', () => {
+      const { topSpeed } = params('stockCar').powertrain;
+      const { engine } = render('stockCar', (t) => ({ throttle: 1, speed: topSpeed * 0.6, ...(t < 1 ? { rpm: 6000, gear: 6 } : { rpm: -1, gear: 0 }) }), { seconds: 2 });
+      assert.equal(engine.faults, 0);
+   });
+
    it('follow the gear of the game, and work the revs out from the speed', () => {
       const { powertrain: p } = params('truck'), speed = p.topSpeed * 0.5;
       const at = (gear) => render('truck', { throttle: 1, speed, gear }, { seconds: 2 }).states.at(-1);

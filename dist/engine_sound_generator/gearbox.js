@@ -31,9 +31,12 @@ class Gearbox {
    /** Share of the redline that the wheels turn the engine at, in a gear. */
    share(speed, gear = this.gear) { return Math.abs(speed) / this.tops[gear - 1]; }
 
+   /** The gear it has that comes closest. */
+   nearest(gear) { return Math.min(this.tops.length, Math.max(1, Math.round(gear))); }
+
    /** Puts it in a gear, for a host that decides that itself. */
    shift(gear) {
-      this.gear = Math.min(this.tops.length, Math.max(1, Math.round(gear)));
+      this.gear = this.nearest(gear);
       this.shiftLeft = this.p.shiftTime;
       this.cooldown = this.p.shiftTime + 0.35;
       this.inGear = 0;
@@ -56,14 +59,16 @@ class Gearbox {
       const share = this.share(speed);
       let next = from;
       const { shiftAt = 0.95 } = this.p;
-      if (from < last && share > 0.5 + (shiftAt - 0.5) * slow) {
+      const upAt = 0.5 + (shiftAt - 0.5) * slow;
+      if (from < last && share > upAt) {
          // A gear that hardly lasted was too low: skip one, as truck drivers do.
          const most = steps && this.inGear < 2 ? 2 : 1;
          next++;
          while (next < last && next - from < most && this.share(speed, next + 1) >= SKIP_TO) next++;
       } else if (from > 1 && share < 0.22 + (steps ? 0.16 : 0.2) * slow) {
          next--;
-         while (steps && next > 1 && this.share(speed, next) < 0.5) next--;
+         // Not so far down that it has to shift up again.
+         while (steps && next > 1 && this.share(speed, next) < 0.5 && this.share(speed, next - 1) < upAt * 0.95) next--;
       }
       if (next !== from) this.shift(next);
       return next - from;

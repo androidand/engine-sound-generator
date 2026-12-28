@@ -219,6 +219,8 @@ export const firingPattern = (cylinders, layout) => {
     return { times: even, banks: even.map((_, i) => i % 2) };
 };
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
+/** `Object.hasOwn` is missing in Safari before 15.4. */
+const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 /**
  * Reads untrusted settings. Never throws: unknown fields are dropped, numbers
  * are clamped, and every correction is reported.
@@ -237,7 +239,7 @@ export const parseVehicleSoundSettings = (input) => {
         report('version', 'missing version, read as 1');
     else if (input.version > SETTINGS_VERSION)
         report('version', `version ${input.version} is newer than ${SETTINGS_VERSION}; unknown fields are ignored`);
-    if (typeof input.preset === 'string' && Object.hasOwn(PRESETS, input.preset))
+    if (typeof input.preset === 'string' && has(PRESETS, input.preset))
         settings.preset = input.preset;
     else
         report('preset', `unknown preset, using ${DEFAULT_PRESET}`);
@@ -250,7 +252,7 @@ export const parseVehicleSoundSettings = (input) => {
     const overrides = {};
     for (const [key, value] of Object.entries(input.overrides)) {
         const field = `overrides.${key}`;
-        if (Object.hasOwn(OVERRIDE_LIMITS, key)) {
+        if (has(OVERRIDE_LIMITS, key)) {
             if (typeof value !== 'number' || !Number.isFinite(value)) {
                 report(field, 'must be a finite number');
                 continue;
@@ -345,7 +347,7 @@ export const resolveVehicleSound = (input) => {
         params.skid.hz /= Math.sqrt(size);
     params.air = {
         wind: 0, tyres: 0, dullHz: 0, ...base.air,
-        airBrakes: o.airBrakes === undefined ? base.air?.airBrakes ?? 0 : Number(o.airBrakes),
+        airBrakes: o.airBrakes === false ? 0 : base.air?.airBrakes || Number(o.airBrakes ?? 0),
         reverseBeep: o.reverseBeep ?? base.air?.reverseBeep ?? false,
     };
     return params;

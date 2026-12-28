@@ -65,6 +65,9 @@ export interface VehicleSoundHandle {
 
 const IDLE_STATE: VehicleSoundState = { rpm: 0, gear: 0, load: 0 };
 
+/** 0…1; full for anything that is no number, which an AudioParam would throw on. */
+const asVolume = (volume = 1): number => Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1;
+
 /** One vehicle's sound. The worklet must be loaded first; `createVehicleSound` does both. */
 export class VehicleSound implements VehicleSoundHandle {
     readonly available = true;
@@ -74,7 +77,7 @@ export class VehicleSound implements VehicleSoundHandle {
     private _muted = false;
 
     constructor(options: VehicleSoundOptions) {
-        this._volume = options.volume ?? 1;
+        this._volume = asVolume(options.volume);
         const node = new AudioWorkletNode(options.context, 'vehicle-sound-processor', {
             numberOfInputs: 0,
             numberOfOutputs: 1,
@@ -93,9 +96,9 @@ export class VehicleSound implements VehicleSoundHandle {
                 if (this._node) options.onState?.(data.state);
             }
         };
-        node.connect(options.destination ?? options.context.destination);
         this._node = node;
         this._applyGain();
+        node.connect(options.destination ?? options.context.destination);
     }
 
     /** The audio node, for hosts that want to route it themselves; null after dispose. */
@@ -117,7 +120,7 @@ export class VehicleSound implements VehicleSoundHandle {
     }
 
     setVolume(volume: number): void {
-        this._volume = Math.min(1, Math.max(0, volume));
+        this._volume = asVolume(volume);
         this._applyGain();
     }
 

@@ -331,6 +331,9 @@ export type SettingsIssue = { field: string; message: string };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** `Object.hasOwn` is missing in Safari before 15.4. */
+const has = (object: object, key: string): boolean => Object.prototype.hasOwnProperty.call(object, key);
+
 /**
  * Reads untrusted settings. Never throws: unknown fields are dropped, numbers
  * are clamped, and every correction is reported.
@@ -346,7 +349,7 @@ export const parseVehicleSoundSettings = (input: unknown): { settings: VehicleSo
     }
     if (typeof input.version !== 'number') report('version', 'missing version, read as 1');
     else if (input.version > SETTINGS_VERSION) report('version', `version ${input.version} is newer than ${SETTINGS_VERSION}; unknown fields are ignored`);
-    if (typeof input.preset === 'string' && Object.hasOwn(PRESETS, input.preset)) settings.preset = input.preset as VehicleSoundPreset;
+    if (typeof input.preset === 'string' && has(PRESETS, input.preset)) settings.preset = input.preset as VehicleSoundPreset;
     else report('preset', `unknown preset, using ${DEFAULT_PRESET}`);
 
     if (input.overrides === undefined) return { settings, issues };
@@ -357,7 +360,7 @@ export const parseVehicleSoundSettings = (input: unknown): { settings: VehicleSo
     const overrides: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(input.overrides)) {
         const field = `overrides.${key}`;
-        if (Object.hasOwn(OVERRIDE_LIMITS, key)) {
+        if (has(OVERRIDE_LIMITS, key)) {
             if (typeof value !== 'number' || !Number.isFinite(value)) { report(field, 'must be a finite number'); continue; }
             const [lo, hi] = OVERRIDE_LIMITS[key as keyof typeof OVERRIDE_LIMITS];
             const rounded = INTEGERS.has(key) ? Math.round(value) : value;
@@ -431,7 +434,7 @@ export const resolveVehicleSound = (input: unknown): VehicleSoundParams => {
     if (params.skid) params.skid.hz /= Math.sqrt(size);
     params.air = {
         wind: 0, tyres: 0, dullHz: 0, ...base.air,
-        airBrakes: o.airBrakes === undefined ? base.air?.airBrakes ?? 0 : Number(o.airBrakes),
+        airBrakes: o.airBrakes === false ? 0 : base.air?.airBrakes || Number(o.airBrakes ?? 0),
         reverseBeep: o.reverseBeep ?? base.air?.reverseBeep ?? false,
     };
     return params;

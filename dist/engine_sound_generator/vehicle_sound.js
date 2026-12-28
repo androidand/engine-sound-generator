@@ -7,6 +7,8 @@
 import { loadEngineWorklet, engineWorkletUrl } from './procedural.js';
 import { resolveVehicleSound } from './vehicle_settings.js';
 const IDLE_STATE = { rpm: 0, gear: 0, load: 0 };
+/** 0…1; full for anything that is no number, which an AudioParam would throw on. */
+const asVolume = (volume = 1) => Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1;
 /** One vehicle's sound. The worklet must be loaded first; `createVehicleSound` does both. */
 export class VehicleSound {
     available = true;
@@ -15,7 +17,7 @@ export class VehicleSound {
     _volume;
     _muted = false;
     constructor(options) {
-        this._volume = options.volume ?? 1;
+        this._volume = asVolume(options.volume);
         const node = new AudioWorkletNode(options.context, 'vehicle-sound-processor', {
             numberOfInputs: 0,
             numberOfOutputs: 1,
@@ -36,9 +38,9 @@ export class VehicleSound {
                     options.onState?.(data.state);
             }
         };
-        node.connect(options.destination ?? options.context.destination);
         this._node = node;
         this._applyGain();
+        node.connect(options.destination ?? options.context.destination);
     }
     /** The audio node, for hosts that want to route it themselves; null after dispose. */
     get node() { return this._node; }
@@ -58,7 +60,7 @@ export class VehicleSound {
         this._node?.port.postMessage({ type: 'params', params: resolveVehicleSound(settings) });
     }
     setVolume(volume) {
-        this._volume = Math.min(1, Math.max(0, volume));
+        this._volume = asVolume(volume);
         this._applyGain();
     }
     /** A muted voice costs nothing: the audio thread skips it. */
