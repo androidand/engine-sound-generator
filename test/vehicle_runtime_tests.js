@@ -47,9 +47,9 @@ describe('VehicleSound', () => {
       globalThis.AudioWorkletNode = MockWorkletNode;
       const sound = await createVehicleSound({ context: createContext(), settings: 'inline4', volume: NaN }), gain = () => nodes[0].parameters.get('gain').value;
       assert.equal(gain(), 1);
-      sound.setVolume(Infinity);
-      assert.equal(gain(), 1);
       sound.setVolume(-1);
+      assert.equal(gain(), 0);
+      sound.setVolume(Infinity);
       assert.equal(gain(), 0);
       new VehicleSound({ context: createContext(), settings: 'inline4', volume: 2 });
       assert.equal(nodes[1].parameters.get('gain').value, 1);

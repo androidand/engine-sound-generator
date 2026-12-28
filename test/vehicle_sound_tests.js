@@ -244,6 +244,11 @@ describe('powertrains', () => {
       assert.ok(unevenness('inline4', { airborne: 1 }) < 0.6, String(unevenness('inline4', { airborne: 1 })));
    });
 
+   it('do not get stuck in a shift without a gearbox', () => {
+      const { states } = render('scooter', (t) => ({ throttle: 1, speed: 5, ...(t < 0.5 ? { rpm: 5000, gear: t < 0.45 ? 1 : 2 } : { rpm: -1, gear: 0 }) }), { seconds: 2 });
+      assert.ok(states.at(-1).load > 0.9, String(states.at(-1).load));
+   });
+
    it('stay in a gear they have, whatever the game says', () => {
       const { topSpeed } = params('stockCar').powertrain;
       const { engine } = render('stockCar', (t) => ({ throttle: 1, speed: topSpeed * 0.6, ...(t < 1 ? { rpm: 6000, gear: 6 } : { rpm: -1, gear: 0 }) }), { seconds: 2 });

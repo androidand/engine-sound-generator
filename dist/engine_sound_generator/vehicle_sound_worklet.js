@@ -239,6 +239,7 @@ class Powertrain {
    }
 
    shift(gear) {
+      if (this.box.tops.length === 1) return;
       const down = gear < this.box.gear;
       this.box.shift(gear);
       this.blip = down ? Math.min(0.14, this.p.shiftTime) : 0;

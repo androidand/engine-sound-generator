@@ -7,8 +7,8 @@
 import { loadEngineWorklet, engineWorkletUrl } from './procedural.js';
 import { resolveVehicleSound } from './vehicle_settings.js';
 const IDLE_STATE = { rpm: 0, gear: 0, load: 0 };
-/** 0…1; full for anything that is no number, which an AudioParam would throw on. */
-const asVolume = (volume = 1) => Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1;
+/** 0…1. An AudioParam would throw on anything that is no number. */
+const asVolume = (volume, otherwise = 1) => Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : otherwise;
 /** One vehicle's sound. The worklet must be loaded first; `createVehicleSound` does both. */
 export class VehicleSound {
     available = true;
@@ -60,7 +60,7 @@ export class VehicleSound {
         this._node?.port.postMessage({ type: 'params', params: resolveVehicleSound(settings) });
     }
     setVolume(volume) {
-        this._volume = asVolume(volume);
+        this._volume = asVolume(volume, this._volume);
         this._applyGain();
     }
     /** A muted voice costs nothing: the audio thread skips it. */
