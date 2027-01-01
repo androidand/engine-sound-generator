@@ -2,608 +2,280 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Engine Sound Generator — Demo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vehicle sounds: listening bench</title>
 <style>
-   * { box-sizing: border-box; margin: 0; padding: 0; }
-   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f0f1a; color: #e0e0e0; padding: 20px; min-height: 100vh; }
-   h1 { text-align: center; margin-bottom: 6px; color: #00d4ff; font-size: 1.6em; }
-   .subtitle { text-align: center; color: #666; margin-bottom: 24px; font-size: 0.9em; }
-   .panel { background: #1a1a2e; border-radius: 10px; padding: 20px; margin-bottom: 16px; border: 1px solid #2a2a4a; }
-   h2 { color: #7ec8e3; margin-bottom: 12px; font-size: 1.1em; }
-   .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 10px; }
-   .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px; }
-   label { font-size: 0.85em; color: #aaa; }
-   input[type=range] { width: 100%; accent-color: #00d4ff; }
-   .value { font-size: 0.85em; color: #00d4ff; text-align: right; }
-   .field .row { margin-bottom: 0; }
-   button { background: #0f3460; color: #e0e0e0; border: 1px solid #00d4ff; padding: 10px 24px; border-radius: 6px; cursor: pointer; font-size: 1em; transition: all 0.15s; }
-   button:hover { background: #00d4ff; color: #0f0f1a; }
-   button:disabled { opacity: 0.4; cursor: not-allowed; }
-   button.active { background: #e94560; border-color: #e94560; color: #fff; }
-   select { background: #0f3460; color: #e0e0e0; border: 1px solid #00d4ff; padding: 6px 10px; border-radius: 4px; font-size: 0.9em; }
-   #status { margin-left: 12px; font-size: 0.9em; }
-   .meter-container { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 120px; }
-   .meter-bar { width: 100%; height: 14px; background: #0a0a1a; border-radius: 3px; overflow: hidden; border: 1px solid #333; }
-   .meter-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #00ff00, #ffff00, #ff0000); border-radius: 3px; transition: width 0.05s; }
-   .meter-label { font-size: 0.75em; color: #888; }
-   .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-   @media (max-width: 800px) { .two-col { grid-template-columns: 1fr; } }
-   canvas { width: 100%; border-radius: 6px; background: #0a0a1a; display: block; height: 180px; }
-   .profile-btn { min-width: 130px; }
-   .preset-btn { min-width: 100px; font-size: 0.85em; }
-   .preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-   .info { text-align: center; color: #555; margin-top: 20px; font-size: 0.8em; }
-   .gear-display { font-size: 2em; color: #00d4ff; text-align: center; font-weight: bold; min-width: 60px; }
-   .speed-display { font-size: 1.4em; color: #7ec8e3; text-align: center; }
-   .rpm-display { font-size: 1.4em; color: #e94560; text-align: center; }
+   :root { color-scheme: light dark; --bg: #f4f4f1; --panel: #fff; --line: #d9d8d2; --ink: #1d1e20; --dim: #66686d; --accent: #c4350f; --on-accent: #fff; }
+   @media (prefers-color-scheme: dark) { :root { --bg: #17181a; --panel: #212326; --line: #373a3f; --ink: #ececea; --dim: #a0a3a9; --accent: #ff7a4d; --on-accent: #17181a; } }
+   * { box-sizing: border-box; }
+   body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, sans-serif; }
+   main { max-width: 1080px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 16px; }
+   h1 { font-size: 1.4rem; margin: 0; } h2 { font-size: 1rem; margin: 0 0 10px; }
+   p { margin: 4px 0 0; color: var(--dim); max-width: 70ch; }
+   section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; min-width: 0; }
+   .columns { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+   .families { display: flex; flex-wrap: wrap; gap: 12px 26px; }
+   .families button { padding: 5px 9px; font-size: .92rem; }
+   .families h3 { font-size: .8rem; font-weight: 600; color: var(--dim); margin: 0 0 6px; }
+   .row { display: flex; flex-wrap: wrap; gap: 6px; }
+   button { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 7px 11px; cursor: pointer; }
+   button:hover { border-color: var(--accent); }
+   button[aria-pressed=true], button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+   label.slider { display: grid; grid-template-columns: 7.5rem 1fr 4.2rem; gap: 10px; align-items: center; padding: 4px 0; }
+   label.slider output { text-align: right; font-variant-numeric: tabular-nums; }
+   input[type=range] { width: 100%; min-width: 0; accent-color: var(--accent); }
+   label.check { display: inline-flex; gap: 7px; align-items: center; padding: 6px 12px 6px 0; }
+   .readout { display: flex; gap: 28px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+   .readout div { min-width: 5.5rem; } .readout b { display: block; font-size: 1.7rem; font-weight: 600; } .readout span { color: var(--dim); font-size: .85rem; }
+   canvas { width: 100%; height: 150px; display: block; margin-top: 12px; }
+   pre { margin: 10px 0 0; padding: 10px; background: var(--bg); border-radius: 6px; overflow-x: auto; font-size: .82rem; }
+   #error { color: var(--accent); font-weight: 600; }
 </style>
 </head>
 <body>
+<main>
+   <header>
+      <h1>Vehicle sounds: listening bench</h1>
+      <p>Pick a vehicle, then hold the pedal (or the space bar). Speed follows on its own unless you turn that off. Everything you hear is synthesised in the browser.</p>
+      <p id="error" role="alert"></p>
+   </header>
 
-<h1>Engine Sound Generator</h1>
-<p class="subtitle">Procedural engine sound with automatic gear shifting</p>
+   <section aria-label="Vehicle"><div class="families" id="families"></div></section>
 
-<div class="panel" style="text-align:center;">
-   <button id="btnStart" style="font-size:1.2em; padding:12px 40px;">Start Engine</button>
-   <span id="status">Stopped</span>
-</div>
+   <section>
+      <div class="readout">
+         <div><b id="rpm">0</b><span>rpm</span></div>
+         <div><b id="gear">–</b><span>gear</span></div>
+         <div><b id="load">0%</b><span>load</span></div>
+         <div><b id="kmh">0</b><span>km/h</span></div>
+         <div><b id="peak">–</b><span>peak dBFS</span></div>
+      </div>
+      <canvas id="spectrum" aria-label="Spectrum, 30 Hz to 16 kHz"></canvas>
+      <div class="row" style="margin-top:14px">
+         <button id="pedal" class="primary">Hold to accelerate</button>
+         <button data-run="drive">Play a drive</button>
+         <button data-run="flyby">Play a fly-by</button>
+         <button id="stop">Stop</button>
+      </div>
+   </section>
 
-<div class="two-col">
-   <div class="panel">
-      <h2>Engine Controls</h2>
-      <div class="field">
-         <label>Engine Preset</label>
-         <div class="preset-row">
-            <button class="preset-btn" data-preset="cityInline4">Inline-4</button>
-            <button class="preset-btn active" data-preset="tinyInline2">Inline-2</button>
-            <button class="preset-btn" data-preset="muscleV8">V8</button>
-         </div>
-      </div>
-      <div class="field">
-         <label>RPM: <span id="lblRpm" class="rpm-display">0</span></label>
-         <input type="range" id="sliderRpm" min="0" max="8000" step="10" value="0" disabled>
-         <label style="color:#555;font-size:0.75em;">(auto — controlled by drivetrain)</label>
-      </div>
-      <div class="field">
-         <label>Throttle: <span id="lblThrottle" class="value">0 %</span></label>
-         <input type="range" id="sliderThrottle" min="0" max="100" step="1" value="0">
-      </div>
-      <div class="field">
-         <label>Speed: <span id="lblSpeed" class="speed-display">0 km/h</span></label>
-         <input type="range" id="sliderSpeed" min="0" max="200" step="1" value="0">
-         <label style="color:#555;font-size:0.75em;">(set speed — drivetrain picks gear)</label>
-      </div>
-      <div class="field">
-         <label>Master Volume: <span id="lblVolume" class="value">50 %</span></label>
-         <input type="range" id="sliderVolume" min="0" max="100" step="1" value="50">
-      </div>
+   <div class="columns">
+      <section>
+         <h2>Controls</h2>
+         <div id="controls"></div>
+         <label class="check"><input type="checkbox" id="autoSpeed" checked>Speed follows throttle</label>
+         <label class="check"><input type="checkbox" id="airborne">In the air</label>
+         <label class="check"><input type="checkbox" id="brake">Brake</label>
+         <label class="check"><input type="checkbox" id="reverse">Reverse</label>
+         <label class="check"><input type="checkbox" id="slide">Slide</label>
+         <label class="check"><input type="checkbox" id="lite">Cheaper traffic voice</label>
+      </section>
+      <section>
+         <h2>This vehicle's own settings</h2>
+         <div id="overrides"></div>
+         <div class="row" style="margin-top:8px"><button id="reset">Back to the preset</button></div>
+         <pre id="json"></pre>
+      </section>
    </div>
+   <p>Original engine and presets: <a href="simulator.htm">simulator.htm</a>. Derived from Antonio-R1/engine-sound-generator, MIT License.</p>
+</main>
 
-   <div class="panel">
-      <h2>Drivetrain</h2>
-      <div style="text-align:center;margin-bottom:16px;">
-         <div style="color:#aaa;font-size:0.9em;">Current Gear</div>
-         <div id="gearDisplay" class="gear-display">N</div>
-         <div style="color:#555;font-size:0.8em;margin-top:4px;" id="gearLabel">Neutral</div>
-      </div>
-      <h2>Channel Gains</h2>
-      <div class="field">
-         <div class="row">
-            <div class="meter-container">
-               <label>Intake: <span id="lblGainIntake">100%</span></label>
-               <input type="range" id="sliderGainIntake" min="0" max="200" step="1" value="100">
-            </div>
-            <div class="meter-container">
-               <label>Engine: <span id="lblGainEngine">100%</span></label>
-               <input type="range" id="sliderGainEngine" min="0" max="200" step="1" value="100">
-            </div>
-            <div class="meter-container">
-               <label>Outlet: <span id="lblGainOutlet">100%</span></label>
-               <input type="range" id="sliderGainOutlet" min="0" max="200" step="1" value="100">
-            </div>
-         </div>
-      </div>
-      <div class="field" style="margin-top:12px;">
-         <h2>Level Meters</h2>
-         <div class="row">
-            <div class="meter-container">
-               <div class="meter-bar"><div id="meterPeak" class="meter-fill" style="width:0%;"></div></div>
-               <span class="meter-label">Peak</span>
-            </div>
-            <div class="meter-container">
-               <div class="meter-bar"><div id="meterRms" class="meter-fill" style="width:0%;"></div></div>
-               <span class="meter-label">RMS</span>
-            </div>
-         </div>
-      </div>
-   </div>
-</div>
+<script type="module">
+import { createVehicleSound } from '../../dist/engine_sound_generator/vehicle_sound.js';
+import { VEHICLE_SOUND_PRESETS, OVERRIDE_LIMITS, resolveVehicleSound } from '../../dist/engine_sound_generator/vehicle_settings.js';
 
-<div class="panel">
-   <h2>Simulate Driving</h2>
-   <p style="color:#888;margin-bottom:12px;font-size:0.9em;">Press a button to automatically drive and hear the gear shifts. Use throttle + speed sliders for manual control.</p>
-   <div class="row">
-      <button class="profile-btn" data-profile="idle">Idle</button>
-      <button class="profile-btn" data-profile="city">City Drive</button>
-      <button class="profile-btn" data-profile="accel">Full Acceleration</button>
-      <button class="profile-btn" data-profile="stop">Stop</button>
-   </div>
-   <div class="row" style="margin-top:8px;">
-      <label>Progress: <span id="lblProgress" style="color:#00d4ff;">0%</span></label>
-      <input type="range" id="sliderProgress" min="0" max="100" step="1" value="0" style="flex:1;" disabled>
-   </div>
-</div>
+const $ = (id) => document.getElementById(id);
+const FAMILY_NAMES = { car: 'Cars', racing: 'Race cars', truck: 'Trucks', train: 'Trains', motorcycle: 'Motorcycles', aircraft: 'Planes', helicopter: 'Helicopters', boat: 'Boats', ship: 'Ships', spaceship: 'Spaceships' };
+/** Which own settings make sense, by the parts a preset is made of. */
+const OVERRIDE_FIELDS = [
+   ['size', 'Size', 0.05, () => 1], ['pitch', 'Pitch', 0.01, () => 1], ['brightness', 'Brightness', 0.05, () => 1],
+   ['cylinders', 'Cylinders', 1, (p) => p.combustion?.times.length], ['roughness', 'Roughness', 0.05, (p) => p.combustion && 1],
+   ['turbo', 'Turbo', 0.05, (p) => p.combustion && (p.turbo?.amount ?? 0)], ['pops', 'Exhaust pops', 0.05, (p) => p.combustion && 1],
+   ['blades', 'Blades', 1, (p) => p.propeller?.blades ?? p.rotor?.blades], ['whine', 'Whine', 0.05, (p) => (p.tones || p.rotor || p.jet) && 1],
+];
 
-<div class="panel">
-   <h2>Waveform</h2>
-   <canvas id="canvasWaveform"></canvas>
-</div>
+let context, analyser, panner, sound = null, busy = false, run = null;
+let preset = VEHICLE_SOUND_PRESETS.some(({ id }) => id === location.hash.slice(1)) ? location.hash.slice(1) : 'inline4';
+let overrides = {}, pedal = false, speed = 0;
+const values = { throttle: 0, speed: 0, climb: 0, volume: 0.7 };
 
-<p class="info">Derived from Antonio-R1/engine-sound-generator — MIT License</p>
+const settings = () => ({ version: 1, preset, ...(Object.keys(overrides).length ? { overrides } : {}) });
+const base = () => resolveVehicleSound(preset);
+const flies = () => { const p = base(); return Boolean(p.propeller || p.rotor || p.jet); };
 
-<script>
-// ── Drive Profiles (speed + throttle keyframes) ──────────────────
+/** Browsers only allow sound after a click, so this runs from click and key handlers. */
+const start = async () => {
+   if (busy) return;
+   busy = true;
+   try {
+      if (!context) {
+         context = new AudioContext();
+         analyser = new AnalyserNode(context, { fftSize: 8192, smoothingTimeConstant: 0.6 });
+         panner = new StereoPannerNode(context);
+         panner.connect(analyser).connect(context.destination);
+      }
+      await context.resume();
+      if (!sound) {
+         sound = await createVehicleSound({ context, settings: settings(), destination: panner, lite: $('lite').checked, volume: values.volume,
+            onState: ({ rpm, gear, load }) => {
+               $('rpm').textContent = Math.round(rpm);
+               $('gear').textContent = base().powertrain.kind === 'geared' ? gear : '–';
+               $('load').textContent = `${Math.round(load * 100)}%`;
+            },
+            onError: (error) => { $('error').textContent = `Sound could not start: ${error.message}. Open this page through "npm run demo", not as a file.`; } });
+         if (!sound.available) sound = null;
+      }
+   } finally { busy = false; }
+};
+const stop = () => { sound?.dispose(); sound = null; run = null; speed = 0; set('throttle', 0); set('speed', 0); };
 
-const DriveProfiles = {
-   idle: [
-      { time: 0, speedKmh: 0, throttle: 0 },
-      { time: 10, speedKmh: 0, throttle: 0 },
-   ],
-   city: [
-      { time: 0, speedKmh: 0, throttle: 0 },
-      { time: 1, speedKmh: 0, throttle: 0.3 },
-      { time: 3, speedKmh: 30, throttle: 0.3 },
-      { time: 5, speedKmh: 50, throttle: 0.4 },
-      { time: 7, speedKmh: 60, throttle: 0.3 },
-      { time: 9, speedKmh: 40, throttle: 0.1 },
-      { time: 11, speedKmh: 20, throttle: 0.05 },
-      { time: 13, speedKmh: 0, throttle: 0 },
-      { time: 18, speedKmh: 0, throttle: 0 },
-   ],
-   accel: [
-      { time: 0, speedKmh: 0, throttle: 0 },
-      { time: 0.5, speedKmh: 0, throttle: 1.0 },
-      { time: 4, speedKmh: 120, throttle: 1.0 },
-      { time: 5, speedKmh: 120, throttle: 0.2 },
-      { time: 6, speedKmh: 0, throttle: 0 },
-   ],
+const slider = (parent, id, label, min, max, step, value, onInput, format = (v) => v) => {
+   const row = document.createElement('label');
+   row.className = 'slider';
+   row.innerHTML = `<span></span><input type="range"><output></output>`;
+   const [name, input, output] = row.children;
+   name.textContent = label;
+   Object.assign(input, { id, min, max, step, value });
+   output.textContent = format(value);
+   input.addEventListener('input', () => { output.textContent = format(input.valueAsNumber); onInput(input.valueAsNumber); });
+   parent.append(row);
+};
+const FORMATS = { throttle: (v) => `${Math.round(v * 100)}%`, speed: (v) => `${Math.round(v * 3.6)} km/h`, climb: (v) => Number(v).toFixed(2), volume: (v) => `${Math.round(v * 100)}%` };
+const set = (key, value) => {
+   values[key] = value;
+   const input = $(key);
+   if (!input) return;
+   input.value = value;
+   input.nextElementSibling.textContent = FORMATS[key](value);
 };
 
-function interpolateProfile(profile, t) {
-   if (t <= profile[0].time) return { speedKmh: profile[0].speedKmh, throttle: profile[0].throttle };
-   if (t >= profile[profile.length - 1].time) {
-      const last = profile[profile.length - 1];
-      return { speedKmh: last.speedKmh, throttle: last.throttle };
+const showSettings = () => { $('json').textContent = JSON.stringify(settings(), null, 2); };
+const changed = () => { showSettings(); sound?.setSettings(settings()); };
+const build = () => {
+   const top = base().powertrain.topSpeed;
+   $('controls').replaceChildren();
+   slider($('controls'), 'throttle', 'Throttle', 0, 1, 0.01, values.throttle, (v) => { run = null; values.throttle = v; start(); }, FORMATS.throttle);
+   slider($('controls'), 'speed', 'Speed', 0, Math.round(top * 1.1), 0.5, Math.min(speed, top), (v) => { run = null; $('autoSpeed').checked = false; speed = values.speed = v; start(); }, FORMATS.speed);
+   slider($('controls'), 'climb', 'Climb', -1, 1, 0.05, values.climb, (v) => { values.climb = v; }, FORMATS.climb);
+   slider($('controls'), 'volume', 'Volume', 0, 1, 0.01, values.volume, (v) => { values.volume = v; sound?.setVolume(v); }, FORMATS.volume);
+   $('overrides').replaceChildren();
+   for (const [key, label, step, initial] of OVERRIDE_FIELDS) {
+      const value = initial(base());
+      if (value === undefined || value === false) continue;
+      const [min, max] = OVERRIDE_LIMITS[key];
+      slider($('overrides'), `set-${key}`, label, min, max, step, value, (v) => { overrides[key] = v; changed(); });
    }
-   for (let i = 0; i < profile.length - 1; i++) {
-      const a = profile[i], b = profile[i + 1];
-      if (t >= a.time && t <= b.time) {
-         const frac = (t - a.time) / (b.time - a.time);
-         return {
-            speedKmh: a.speedKmh + (b.speedKmh - a.speedKmh) * frac,
-            throttle: a.throttle + (b.throttle - a.throttle) * frac,
-         };
-      }
-   }
-   const last = profile[profile.length - 1];
-   return { speedKmh: last.speedKmh, throttle: last.throttle };
-}
-
-function profileDuration(profile) { return profile[profile.length - 1].time; }
-
-// ── Audio Engine ──────────────────────────────────────────────────
-
-let audioCtx = null, workletNode = null, gainNode = null;
-let gainIntake = null, gainEngine = null, gainOutlet = null;
-let analyserNode = null;
-let isRunning = false;
-let currentProfile = null, profileStartTime = 0, profilePlaying = false;
-let engineRpm = 0, engineThrottle = 0, engineSpeedKmh = 0;
-let peakLevel = 0, rmsAccum = 0, rmsCount = 0;
-
-const canvasWaveform = document.getElementById('canvasWaveform');
-let waveformCtx;
-
-function initCanvas() {
-   const dpr = window.devicePixelRatio || 1;
-   const rect = canvasWaveform.getBoundingClientRect();
-   canvasWaveform.width = rect.width * dpr;
-   canvasWaveform.height = rect.height * dpr;
-   waveformCtx = canvasWaveform.getContext('2d');
-   waveformCtx.scale(dpr, dpr);
-}
-
-function initAudio() {
-   if (audioCtx) return;
-   audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-   gainNode = audioCtx.createGain();
-   gainNode.gain.value = 0.5;
-   gainIntake = audioCtx.createGain();
-   gainIntake.gain.value = 1.0;
-   gainEngine = audioCtx.createGain();
-   gainEngine.gain.value = 1.0;
-   gainOutlet = audioCtx.createGain();
-   gainOutlet.gain.value = 1.0;
-   analyserNode = audioCtx.createAnalyser();
-   analyserNode.fftSize = 4096;
-   analyserNode.smoothingTimeConstant = 0.85;
-   gainNode.connect(analyserNode);
-   analyserNode.connect(audioCtx.destination);
-}
-
-async function startEngine() {
-   initAudio();
-   if (audioCtx.state === 'suspended') await audioCtx.resume();
-   initCanvas();
-
-   await audioCtx.audioWorklet.addModule('./engine_sound_generator_worklet.js');
-
-   workletNode = new AudioWorkletNode(audioCtx, 'engine-sound-processor', {
-      numberOfOutputs: 3,
-      processorOptions: {
-         cylinders: 4,
-         intakeWaveguideLength: 120,
-         exhaustWaveguideLength: 130,
-         extractorWaveguideLength: 100,
-         intakeOpenReflectionFactor: 0.01,
-         intakeClosedReflectionFactor: 0.95,
-         exhaustOpenReflectionFactor: 0.01,
-         exhaustClosedReflectionFactor: 0.90,
-         ignitionTime: 0.016,
-         straightPipeWaveguideLength: 128,
-         straightPipeReflectionFactor: 0.01,
-         mufflerElementsLength: [10, 15, 20, 25],
-         action: 0.12,
-         outletWaveguideLength: 5,
-         outletReflectionFactor: 0.01,
-      },
-   });
-
-   workletNode.connect(gainIntake, 0);
-   workletNode.connect(gainEngine, 1);
-   workletNode.connect(gainOutlet, 2);
-   gainIntake.connect(gainNode);
-   gainEngine.connect(gainNode);
-   gainOutlet.connect(gainNode);
-
-   isRunning = true;
-   document.getElementById('btnStart').textContent = 'Stop Engine';
-   document.getElementById('status').textContent = 'Running';
-   requestAnimationFrame(renderLoop);
-}
-
-function stopEngine() {
-   if (workletNode) { workletNode.disconnect(); workletNode = null; }
-   if (gainNode) { gainNode.disconnect(); gainNode = null; }
-   if (gainIntake) { gainIntake.disconnect(); gainIntake = null; }
-   if (gainEngine) { gainEngine.disconnect(); gainEngine = null; }
-   if (gainOutlet) { gainOutlet.disconnect(); gainOutlet = null; }
-   if (analyserNode) { analyserNode.disconnect(); analyserNode = null; }
-   isRunning = false;
-   profilePlaying = false;
-   currentProfile = null;
-   document.getElementById('btnStart').textContent = 'Start Engine';
-   document.getElementById('status').textContent = 'Stopped';
-   document.getElementById('sliderProgress').disabled = true;
-   document.getElementById('sliderRpm').disabled = false;
-   document.getElementById('sliderThrottle').disabled = false;
-   document.getElementById('sliderSpeed').disabled = false;
-   document.getElementById('meterPeak').style.width = '0%';
-   document.getElementById('meterRms').style.width = '0%';
-   waveformCtx.fillStyle = '#0a0a1a';
-   waveformCtx.fillRect(0, 0, canvasWaveform.width / (window.devicePixelRatio || 1), canvasWaveform.height / (window.devicePixelRatio || 1));
-}
-
-function updateEngineParams() {
-   if (!workletNode) return;
-   const throttleParam = workletNode.parameters.get('throttle');
-   const rpmParam = workletNode.parameters.get('rpm');
-   if (throttleParam) throttleParam.value = engineThrottle;
-   if (rpmParam) rpmParam.value = engineRpm;
-}
-
-// ── Drivetrain simulation (automatic gear shifting) ──────────────
-
-const presets = {
-   cityInline4: {
-      cylinders: 4, idleRpm: 700, redline: 7200,
-      gearRatios: [2.536, 1.645, 1.194, 0.973, 0.815, 0.710],
-      finalDrive: 3.55, wheelRadius: 0.31,
-      shiftUpThreshold: 60, shiftDownThreshold: 40,
-      shiftRpmFloor: 1800, shiftRpmCeil: 2600,
-      opts: { intakeWaveguideLength: 120, exhaustWaveguideLength: 130, extractorWaveguideLength: 100, intakeClosedReflectionFactor: 0.95, exhaustClosedReflectionFactor: 0.90, action: 0.12 },
-   },
-   tinyInline2: {
-      cylinders: 2, idleRpm: 900, redline: 7200,
-      gearRatios: [3.048, 1.975, 1.456, 1.219, 1.033, 0.892],
-      finalDrive: 3.55, wheelRadius: 0.28,
-      shiftUpThreshold: 55, shiftDownThreshold: 35,
-      shiftRpmFloor: 1700, shiftRpmCeil: 2500,
-      opts: { intakeWaveguideLength: 140, exhaustWaveguideLength: 150, extractorWaveguideLength: 120, intakeClosedReflectionFactor: 0.95, exhaustClosedReflectionFactor: 0.88, action: 0.10 },
-   },
-   muscleV8: {
-      cylinders: 8, idleRpm: 650, redline: 6800,
-      gearRatios: [3.048, 1.975, 1.456, 1.219, 1.033, 0.892],
-      finalDrive: 3.55, wheelRadius: 0.34,
-      shiftUpThreshold: 70, shiftDownThreshold: 45,
-      shiftRpmFloor: 2200, shiftRpmCeil: 3000,
-      opts: { intakeWaveguideLength: 110, exhaustWaveguideLength: 140, extractorWaveguideLength: 100, intakeClosedReflectionFactor: 0.95, exhaustClosedReflectionFactor: 0.85, action: 0.08 },
-   },
+   showSettings();
 };
 
-let currentPresetName = 'tinyInline2';
-let currentGear = 0; // 0 = neutral
-
-// Compute gear + RPM from speed + throttle, mimicking DrivetrainAudioModel
-function computeDrivetrain(speedKmh, throttle) {
-   const p = presets[currentPresetName];
-   const speedMps = speedKmh / 3.6;
-   const wheelRpm = speedMps / (2 * Math.PI * p.wheelRadius) * 60;
-
-   // Find which gear gives a reasonable engine RPM at this speed
-   // Prefer lower gears at low speed (real car behavior)
-   let bestGear = 0;
-   let bestDiff = Infinity;
-   for (let i = 0; i < p.gearRatios.length; i++) {
-      const rpmAtSpeed = wheelRpm * p.gearRatios[i] * p.finalDrive;
-      if (rpmAtSpeed < p.idleRpm || rpmAtSpeed > p.redline) continue;
-      // Use absolute RPM difference from idle (not throttle-dependent target)
-      // This ensures lower gears are preferred at low speeds
-      const diff = Math.abs(rpmAtSpeed - p.idleRpm);
-      if (diff < bestDiff) { bestDiff = diff; bestGear = i; }
+const choose = (id) => {
+   preset = id; overrides = {}; run = null;
+   history.replaceState(null, '', `#${id}`);
+   for (const button of document.querySelectorAll('[data-preset]')) button.setAttribute('aria-pressed', button.dataset.preset === id);
+   speed = Math.min(speed, base().powertrain.topSpeed);
+   $('airborne').checked = flies();
+   build();
+   sound?.setSettings(settings());
+};
+for (const family of Object.keys(FAMILY_NAMES)) {
+   const group = document.createElement('div');
+   group.innerHTML = `<h3></h3><div class="row"></div>`;
+   group.firstChild.textContent = FAMILY_NAMES[family];
+   for (const { id, label } of VEHICLE_SOUND_PRESETS.filter((p) => p.family === family)) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.dataset.preset = id;
+      button.addEventListener('click', () => { choose(id); start(); });
+      group.lastChild.append(button);
    }
+   $('families').append(group);
+}
 
-   // Threshold-based up/down shifts with hysteresis
-   let gear = bestGear;
-   const hysteresis = 5;
-   if (gear > 0 && speedKmh > p.shiftUpThreshold && speedKmh > p.shiftDownThreshold + hysteresis) {
-      while (gear < p.gearRatios.length - 1) {
-         const nextRpm = wheelRpm * p.gearRatios[gear + 1] * p.finalDrive;
-         if (nextRpm <= p.redline && nextRpm >= p.idleRpm) gear++;
-         else break;
+/** Scripted runs: time to throttle, brake, climb and airborne. */
+const RUNS = {
+   drive: { seconds: 26, at: (t) => ({ throttle: t < 2 ? 0 : t < 3 ? 0.25 : t < 13 ? 1 : t < 15 ? 0 : t < 18 ? 0.45 : t < 20 ? 1 : 0, brake: t > 21 && t < 25, climb: t > 5 && t < 9 ? 1 : t > 13 && t < 16 ? -1 : 0, airborne: flies() ? t > 3 && t < 24 : base().water ? t > 16 && t < 16.8 : false }) },
+   flyby: { seconds: 9, flyby: true, at: () => ({ throttle: 0.85, airborne: flies() }) },
+};
+for (const button of document.querySelectorAll('[data-run]')) button.addEventListener('click', async () => { await start(); speed = 0; $('autoSpeed').checked = true; run = { ...RUNS[button.dataset.run], from: performance.now() }; });
+
+const press = (down) => { pedal = down; if (down) { run = null; start(); } else set('throttle', 0); };
+$('pedal').addEventListener('pointerdown', (e) => { e.currentTarget.setPointerCapture(e.pointerId); press(true); });
+for (const type of ['pointerup', 'pointercancel']) $('pedal').addEventListener(type, () => press(false));
+addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(true); } });
+addEventListener('keyup', (e) => { if (e.code === 'Space') { e.preventDefault(); press(false); } });
+addEventListener('blur', () => { if (pedal) press(false); });
+$('stop').addEventListener('click', stop);
+$('reset').addEventListener('click', () => choose(preset));
+$('lite').addEventListener('change', () => { if (sound) { sound.dispose(); sound = null; start(); } });
+document.addEventListener('visibilitychange', () => { if (context) document.hidden ? context.suspend() : context.resume(); });
+
+const canvas = $('spectrum'), pen = canvas.getContext('2d');
+const draw = () => {
+   const ratio = devicePixelRatio, w = canvas.width = canvas.clientWidth * ratio, h = canvas.height = canvas.clientHeight * ratio;
+   const style = getComputedStyle(document.documentElement);
+   pen.font = `${11 * ratio}px system-ui`;
+   for (const hz of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) {
+      const x = Math.log(hz / 30) / Math.log(16000 / 30) * w;
+      pen.fillStyle = style.getPropertyValue('--line'); pen.fillRect(x, 0, ratio, h - 16 * ratio);
+      pen.fillStyle = style.getPropertyValue('--dim'); pen.fillText(hz < 1000 ? hz : `${hz / 1000}k`, x + 3 * ratio, h - 3 * ratio);
+   }
+   if (!analyser) return;
+   const bins = new Float32Array(analyser.frequencyBinCount), wave = new Float32Array(analyser.fftSize);
+   analyser.getFloatFrequencyData(bins); analyser.getFloatTimeDomainData(wave);
+   pen.fillStyle = style.getPropertyValue('--accent');
+   for (let x = 0; x < w; x += 2 * ratio) {
+      const hz = (p) => 30 * (16000 / 30) ** (p / w), step = context.sampleRate / analyser.fftSize;
+      let top = -120;
+      for (let i = Math.floor(hz(x) / step); i <= hz(x + 2 * ratio) / step; i++) top = Math.max(top, bins[i]);
+      const y = Math.max(0, (top + 95) / 85) * (h - 18 * ratio);
+      pen.fillRect(x, h - 17 * ratio - y, 1.5 * ratio, y);
+   }
+   const loudest = wave.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+   $('peak').textContent = loudest > 1e-4 ? (20 * Math.log10(loudest)).toFixed(1) : '–';
+};
+
+let last = performance.now();
+const frame = (now) => {
+   const dt = Math.min(0.1, (now - last) / 1000), top = base().powertrain.topSpeed;
+   last = now;
+   let input = { throttle: values.throttle, brake: $('brake').checked, climb: values.climb, airborne: $('airborne').checked }, doppler = 1, near = 1, side = 0;
+   if (pedal) { set('throttle', Math.min(1, values.throttle + dt * 5)); input.throttle = values.throttle; }
+   if (run) {
+      const t = (now - run.from) / 1000;
+      if (t > run.seconds) { run = null; set('throttle', 0); }
+      else {
+         input = { brake: false, climb: 0, ...run.at(t) };
+         set('throttle', input.throttle);
+         if (run.flyby) {
+            // Straight past the listener at 25 m, closest halfway through.
+            const v = top * 0.8, along = (t - run.seconds / 2) * v, distance = Math.hypot(along, 25);
+            speed = v;
+            doppler = 343 / (343 + v * along / distance);
+            near = Math.min(1, 25 / distance);
+            side = Math.max(-1, Math.min(1, along / 60));
+         }
       }
-   } else if (gear > 0 && speedKmh < p.shiftDownThreshold) {
-      while (gear > 0) {
-         const prevRpm = wheelRpm * p.gearRatios[gear - 1] * p.finalDrive;
-         if (prevRpm >= p.idleRpm) gear--;
-         else break;
-      }
    }
-   gear = Math.max(0, Math.min(gear, p.gearRatios.length - 1));
-
-   // Engine RPM = wheelRPM * gearRatio * finalDrive, clamped
-   const engineRpm = Math.max(p.idleRpm, wheelRpm * p.gearRatios[gear] * p.finalDrive);
-   const rpmTarget = Math.min(engineRpm, p.redline);
-
-   currentGear = gear + 1; // 1-based
-   return { rpm: rpmTarget, gear: currentGear };
-}
-
-// ── Event Handlers ────────────────────────────────────────────────
-
-document.getElementById('btnStart').addEventListener('click', () => {
-   if (isRunning) stopEngine(); else startEngine();
-});
-
-document.getElementById('sliderThrottle').addEventListener('input', (e) => {
-   engineThrottle = parseFloat(e.target.value) / 100;
-   document.getElementById('lblThrottle').textContent = Math.round(e.target.value) + ' %';
-   if (!profilePlaying) updateEngineParams();
-});
-
-document.getElementById('sliderSpeed').addEventListener('input', (e) => {
-   engineSpeedKmh = parseFloat(e.target.value);
-   document.getElementById('lblSpeed').textContent = Math.round(engineSpeedKmh) + ' km/h';
-   if (!profilePlaying) {
-      const result = computeDrivetrain(engineSpeedKmh, engineThrottle);
-      engineRpm = result.rpm;
-      document.getElementById('lblRpm').textContent = Math.round(result.rpm);
-      updateGearDisplay(result.gear);
-      updateEngineParams();
+   if ($('autoSpeed').checked && !run?.flyby) {
+      const pull = top / 7;
+      speed = Math.max(0, speed + dt * (input.throttle * pull * (1.05 - speed / top) - (1 - input.throttle) * pull * 0.35 * (speed / top + 0.1) - (input.brake ? top / 4 : 0)));
    }
-});
-
-document.getElementById('sliderVolume').addEventListener('input', (e) => {
-   gainNode.gain.value = parseFloat(e.target.value) / 100;
-   document.getElementById('lblVolume').textContent = Math.round(e.target.value) + ' %';
-});
-
-document.getElementById('sliderGainIntake').addEventListener('input', (e) => {
-   gainIntake.gain.value = parseFloat(e.target.value) / 100;
-   document.getElementById('lblGainIntake').textContent = Math.round(e.target.value) + '%';
-});
-document.getElementById('sliderGainEngine').addEventListener('input', (e) => {
-   gainEngine.gain.value = parseFloat(e.target.value) / 100;
-   document.getElementById('lblGainEngine').textContent = Math.round(e.target.value) + '%';
-});
-document.getElementById('sliderGainOutlet').addEventListener('input', (e) => {
-   gainOutlet.gain.value = parseFloat(e.target.value) / 100;
-   document.getElementById('lblGainOutlet').textContent = Math.round(e.target.value) + '%';
-});
-
-document.querySelectorAll('.preset-btn').forEach(btn => {
-   btn.addEventListener('click', () => {
-      document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      currentPresetName = btn.dataset.preset;
-      if (!workletNode) return;
-      const p = presets[btn.dataset.preset];
-      workletNode.port.postMessage({
-         cylinders: p.cylinders,
-         intakeWaveguideLength: p.opts.intakeWaveguideLength,
-         exhaustWaveguideLength: p.opts.exhaustWaveguideLength,
-         extractorWaveguideLength: p.opts.extractorWaveguideLength,
-         intakeClosedReflectionFactor: p.opts.intakeClosedReflectionFactor,
-         exhaustClosedReflectionFactor: p.opts.exhaustClosedReflectionFactor,
-         action: p.opts.action,
-      });
-   });
-});
-
-document.querySelectorAll('.profile-btn').forEach(btn => {
-   btn.addEventListener('click', () => {
-      if (!isRunning) return;
-
-      if (btn.dataset.profile === 'stop') {
-         // Stop: smoothly bring engine to idle (like releasing the gas pedal in a real car)
-         profilePlaying = false;
-         currentProfile = null;
-         document.querySelectorAll('.profile-btn').forEach(b => b.classList.remove('active'));
-         document.getElementById('sliderProgress').disabled = true;
-         document.getElementById('sliderRpm').disabled = false;
-         document.getElementById('sliderThrottle').disabled = false;
-         document.getElementById('sliderSpeed').disabled = false;
-         engineThrottle = 0;
-         engineSpeedKmh = 0;
-         document.getElementById('sliderThrottle').value = 0;
-         document.getElementById('lblThrottle').textContent = '0 %';
-         document.getElementById('sliderSpeed').value = 0;
-         document.getElementById('lblSpeed').textContent = '0 km/h';
-         updateGearDisplay(0);
-         updateEngineParams();
-         return;
-      }
-
-      const profile = DriveProfiles[btn.dataset.profile];
-      if (!profile) return;
-
-      document.querySelectorAll('.profile-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-
-      currentProfile = profile;
-      profileStartTime = audioCtx.currentTime;
-      profilePlaying = true;
-
-      document.getElementById('sliderProgress').disabled = false;
-      document.getElementById('sliderRpm').disabled = true;
-      document.getElementById('sliderThrottle').disabled = true;
-      document.getElementById('sliderSpeed').disabled = true;
-   });
-});
-
-function updateGearDisplay(gear) {
-   const el = document.getElementById('gearDisplay');
-   const label = document.getElementById('gearLabel');
-   if (gear === 0) {
-      el.textContent = 'N';
-      label.textContent = 'Neutral';
-   } else {
-      el.textContent = gear;
-      const suffix = gear === 1 ? 'st' : gear === 2 ? 'nd' : gear === 3 ? 'rd' : 'th';
-      label.textContent = suffix + ' gear';
+   set('speed', speed);
+   $('kmh').textContent = Math.round(speed * 3.6);
+   if (sound) {
+      sound.update({ throttle: input.throttle, speed, airborne: Number(input.airborne), climb: input.climb, brake: Number(input.brake), reverse: Number($('reverse').checked), slip: Number($('slide').checked), doppler });
+      sound.setVolume(values.volume * near);
+      panner.pan.value = side;
    }
-}
+   draw();
+   requestAnimationFrame(frame);
+};
 
-function updateProfile() {
-   if (!currentProfile || !audioCtx) return;
-   const elapsed = audioCtx.currentTime - profileStartTime;
-   const duration = profileDuration(currentProfile);
-   const progress = Math.min(elapsed / duration, 1);
-
-   const { speedKmh, throttle } = interpolateProfile(currentProfile, elapsed);
-   engineSpeedKmh = speedKmh;
-   engineThrottle = throttle;
-
-   // Compute automatic gear + RPM from drivetrain model
-   const result = computeDrivetrain(speedKmh, throttle);
-   engineRpm = result.rpm;
-
-   // Update UI
-   document.getElementById('sliderSpeed').value = speedKmh;
-   document.getElementById('lblSpeed').textContent = Math.round(speedKmh) + ' km/h';
-   document.getElementById('sliderThrottle').value = Math.round(throttle * 100);
-   document.getElementById('lblThrottle').textContent = Math.round(throttle * 100) + ' %';
-   document.getElementById('sliderRpm').value = engineRpm;
-   document.getElementById('lblRpm').textContent = Math.round(engineRpm);
-   document.getElementById('sliderProgress').value = progress * 100;
-   document.getElementById('lblProgress').textContent = Math.round(progress * 100) + '%';
-   updateGearDisplay(result.gear);
-
-   updateEngineParams();
-
-    if (progress >= 1) {
-       document.querySelectorAll('.profile-btn').forEach(b => b.classList.remove('active'));
-       profilePlaying = false;
-       currentProfile = null;
-        engineSpeedKmh = 0;
-        engineThrottle = 0;
-        document.getElementById('sliderThrottle').value = 0;
-        document.getElementById('lblThrottle').textContent = '0 %';
-        document.getElementById('sliderProgress').disabled = true;
-        document.getElementById('sliderRpm').disabled = false;
-        document.getElementById('sliderThrottle').disabled = false;
-        document.getElementById('sliderSpeed').disabled = false;
-        document.getElementById('lblSpeed').textContent = '0 km/h';
-        document.getElementById('lblProgress').textContent = 'Done';
-        updateGearDisplay(0);
-    }
-}
-
-function updateLevelMeters() {
-   if (!analyserNode) return;
-   const timeData = new Uint8Array(analyserNode.fftSize);
-   analyserNode.getByteTimeDomainData(timeData);
-   let peak = 0;
-   for (let i = 0; i < timeData.length; i++) {
-      const v = (timeData[i] - 128) / 128;
-      peak = Math.max(peak, Math.abs(v));
-      rmsAccum += v * v;
-      rmsCount++;
-   }
-   if (peak > peakLevel) peakLevel = peak;
-   else peakLevel *= 0.95;
-   const rmsLevel = Math.sqrt(rmsAccum / Math.max(rmsCount, 1));
-   rmsAccum = 0;
-   document.getElementById('meterPeak').style.width = Math.min(100, peakLevel * 140) + '%';
-   document.getElementById('meterRms').style.width = Math.min(100, rmsLevel * 300) + '%';
-}
-
-function drawWaveform() {
-   if (!analyserNode) return;
-   const timeData = new Uint8Array(analyserNode.fftSize);
-   analyserNode.getByteTimeDomainData(timeData);
-   const w = canvasWaveform.getBoundingClientRect().width;
-   const h = canvasWaveform.getBoundingClientRect().height;
-   waveformCtx.fillStyle = '#0a0a1a';
-   waveformCtx.fillRect(0, 0, w, h);
-   waveformCtx.strokeStyle = '#333'; waveformCtx.lineWidth = 1;
-   waveformCtx.beginPath(); waveformCtx.moveTo(0, h / 2); waveformCtx.lineTo(w, h / 2); waveformCtx.stroke();
-   waveformCtx.strokeStyle = '#00d4ff'; waveformCtx.lineWidth = 1.5; waveformCtx.beginPath();
-   const sliceWidth = w / timeData.length;
-   let x = 0;
-   for (let i = 0; i < timeData.length; i++) {
-      const v = timeData[i] / 128.0; const y = v * h / 2;
-      if (i === 0) waveformCtx.moveTo(x, y); else waveformCtx.lineTo(x, y);
-      x += sliceWidth;
-   }
-   waveformCtx.stroke();
-}
-
-function renderLoop() {
-   if (!isRunning) return;
-   if (profilePlaying) updateProfile();
-   else {
-      const result = computeDrivetrain(engineSpeedKmh, engineThrottle);
-      engineRpm = result.rpm;
-      document.getElementById('lblRpm').textContent = Math.round(result.rpm);
-      updateGearDisplay(result.gear);
-   }
-   updateLevelMeters();
-   drawWaveform();
-   requestAnimationFrame(renderLoop);
-}
-
-window.addEventListener('load', () => {
-   initCanvas();
-   document.getElementById('lblRpm').textContent = '0';
-   document.getElementById('lblThrottle').textContent = '0 %';
-   document.getElementById('lblSpeed').textContent = '0 km/h';
-   document.getElementById('lblVolume').textContent = '50 %';
-   document.getElementById('lblProgress').textContent = '0%';
-   updateGearDisplay(0);
-});
+choose(preset);
+requestAnimationFrame(frame);
+// For automated checks of this page.
+window.demo = { get state() { return sound?.state; }, get context() { return context; }, get speed() { return speed; } };
 </script>
-
 </body>
 </html>

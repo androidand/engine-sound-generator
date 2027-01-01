@@ -15,9 +15,9 @@ import { ProceduralEngineAudio } from './procedural.js';
  *   { rpm, gear }
  *
  * The model computes wheel RPM from speed, then derives engine RPM using
- * the selected gear's ratio and the final drive. Gear selection uses
- * threshold-based up/down shifts with hysteresis to prevent oscillation
- * near shift points. RPM is blended across a shift to keep the sound smooth.
+ * the selected gear's ratio and the final drive. Shift points follow engine
+ * speed and throttle, with hysteresis to prevent oscillation. RPM is blended
+ * across a shift to keep the sound smooth.
  *
  * Special states:
  *   - braking: throttle is cut to zero (engine braking)
@@ -31,11 +31,6 @@ class DrivetrainAudioModel {
     private _shiftTime: number;
     private _gearRatios: number[];
     private _wheelRadius: number;
-    private _shiftUpThreshold: number;
-    private _shiftDownThreshold: number;
-    private _shiftHysteresis: number;
-    private _shiftRpmFloor: number;
-    private _shiftRpmCeil: number;
 
     private _currentGear: number;
     private _rpmTarget: number;
@@ -47,6 +42,7 @@ class DrivetrainAudioModel {
         shiftTime?: number;
         gearRatios?: number[];
         wheelRadius?: number;
+        /** The five below are accepted for compatibility; shifts now follow engine speed. */
         shiftUpThreshold?: number;
         shiftDownThreshold?: number;
         shiftHysteresis?: number;
@@ -66,13 +62,8 @@ class DrivetrainAudioModel {
             0.710, // 6th
         ];
         this._wheelRadius = options.wheelRadius ?? 0.31; // meters
-        this._shiftUpThreshold = options.shiftUpThreshold ?? 60; // km/h
-        this._shiftDownThreshold = options.shiftDownThreshold ?? 40; // km/h
-        this._shiftHysteresis = options.shiftHysteresis ?? 20; // km/h
-        this._shiftRpmFloor = options.shiftRpmFloor ?? 1800; // RPM
-        this._shiftRpmCeil = options.shiftRpmCeil ?? 2600; // RPM
 
-        this._currentGear = 3;
+        this._currentGear = 1;
         this._rpmTarget = this._idleRpm;
     }
 
@@ -102,57 +93,18 @@ class DrivetrainAudioModel {
             return { rpm: this._rpmTarget, gear: null };
         }
 
-        // Normal driving
-        const speedKmh = speedMps * 3.6;
-
-        // RPM floor during shifts
-        const shiftFloor = this._shiftRpmFloor * (1 - effectiveThrottle);
-        const shiftCeil = this._shiftRpmCeil * (1 - effectiveThrottle);
-
-        // Wheel RPM: speed / (2π · wheelRadius) · 60
-        const wheelRpm = speedMps / (2 * Math.PI * this._wheelRadius) * 60;
-
-        // Find the gear that gives a reasonable engine RPM at current speed
-        let bestGear: number | null = null;
-        let bestDiff = Infinity;
-
-        for (let i = 0; i < this._gearRatios.length; i++) {
-            const rpmAtSpeed = wheelRpm * this._gearRatios[i] * this._finalDrive;
-            if (rpmAtSpeed < this._idleRpm || rpmAtSpeed > this._redline) continue;
-            const diff = Math.abs(rpmAtSpeed - this._rpmTarget);
-            if (diff < bestDiff) {
-                bestDiff = diff;
-                bestGear = i;
-            }
-        }
-
-        // If no suitable gear at current speed, shift down
-        let gear: number = bestGear !== null ? bestGear : 0;
-
-        // Threshold-based up/down shifts with hysteresis
-        const speed = speedKmh;
-        if (speed > this._shiftUpThreshold + this._shiftHysteresis) {
-            while (gear < this._gearRatios.length - 1 && speed > this._shiftUpThreshold) {
-                gear++;
-            }
-        } else if (speed < this._shiftDownThreshold) {
-            while (gear > 0 && speed < this._shiftDownThreshold + this._shiftHysteresis) {
-                gear--;
-            }
-        }
-
-        // Clamp gear to valid range
-        gear = Math.max(0, Math.min(gear, this._gearRatios.length - 1));
+        // Shift on engine speed. The gap between the up and down points is wider
+        // than any step between gears, so the gearbox never hunts.
+        const wheelRpm = Math.abs(speedMps) / (2 * Math.PI * this._wheelRadius) * 60;
+        const rpmIn = (g: number) => wheelRpm * this._gearRatios[g] * this._finalDrive;
+        const span = this._redline - this._idleRpm;
+        let gear = this._currentGear - 1;
+        while (gear < this._gearRatios.length - 1 && rpmIn(gear) > this._idleRpm + span * (0.45 + 0.45 * effectiveThrottle)) gear++;
+        while (gear > 0 && rpmIn(gear) < this._idleRpm + span * (0.1 + 0.1 * effectiveThrottle)) gear--;
         this._currentGear = gear + 1;
 
-        // Engine RPM: wheelRPM * gearRatio * finalDrive, clamped
-        const engineRpm = Math.max(this._idleRpm, wheelRpm * this._gearRatios[gear] * this._finalDrive);
-        this._rpmTarget = Math.min(this._rpmTarget, engineRpm);
-        this._rpmTarget = Math.max(this._rpmTarget, shiftFloor);
-
-        if (engineRpm > this._redline) {
-            this._rpmTarget = this._redline;
-        }
+        const target = Math.min(this._redline, Math.max(this._idleRpm, rpmIn(gear)));
+        this._rpmTarget += (target - this._rpmTarget) * (delta > 0 ? 1 - Math.exp(-delta * 4 / this._shiftTime) : 0);
 
         return { rpm: this._rpmTarget, gear };
     }

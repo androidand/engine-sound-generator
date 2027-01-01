@@ -1,6 +1,6 @@
 {
   "name": "engine-sound-generator",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Engine sound generator for Three.js games",
   "main": "./dist/engine_sound_generator/index.js",
@@ -18,6 +18,21 @@
       "types": "./dist/engine_sound_generator/drivetrain.d.ts",
       "default": "./dist/engine_sound_generator/drivetrain.js"
     },
+    "./vehicle": {
+      "types": "./dist/engine_sound_generator/vehicle_sound.d.ts",
+      "default": "./dist/engine_sound_generator/vehicle_sound.js"
+    },
+    "./gearbox": {
+      "types": "./dist/engine_sound_generator/gearbox.d.ts",
+      "default": "./dist/engine_sound_generator/gearbox.js"
+    },
+    "./vehicle-settings": {
+      "types": "./dist/engine_sound_generator/vehicle_settings.d.ts",
+      "default": "./dist/engine_sound_generator/vehicle_settings.js"
+    },
+    "./vehicle-worklet": {
+      "default": "./dist/engine_sound_generator/vehicle_sound_worklet.js"
+    },
     "./worklet": {
       "default": "./dist/engine_sound_generator/engine_sound_generator_worklet.js"
     }
@@ -28,8 +43,11 @@
     "LICENSE.engine-sound-generator"
   ],
   "scripts": {
-    "test": "npm run build && node --test test/engine_tests.js test/runtime_api_tests.js",
-    "build": "tsc --project tsconfig.json && cp src/engine_sound_generator/engine_sound_generator_worklet.js dist/engine_sound_generator/",
+    "test": "npm run build && node --test test/*_tests.js",
+    "demo": "node scripts/serve-demo.mjs",
+    "measure": "node tools/measure.mjs",
+    "build": "tsc --project tsconfig.json && npm run build:worklet",
+    "build:worklet": "node scripts/build-worklet.mjs",
     "build:watch": "tsc --project tsconfig.json --watch",
     "prepublishOnly": "npm run build"
   },
